@@ -91,12 +91,10 @@
   <div class="wrap">
     <div>
       <h1>Battery &amp; Hover Calculator</h1>
-      <p>7" racing-style FPV quad · DYS X2812 900KV · pack energy, hover and racing flight time, adjusted for wind, air density, temperature, and battery sag.</p>
+      <p>Conjure Systems, LLC</p>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       <button id="home-btn" type="button" data-go="../index.html">Home</button>
-      <button id="preset" type="button">7" racer · X2812 6S preset</button>
-      <button id="example" type="button">Check: 4S 1500 mAh = 22.2 Wh</button>
     </div>
   </div>
 </header>
@@ -405,12 +403,6 @@
     liion:   { nom: 3.6, cutoff: 3.0, ir: 20 },
     lifepo4: { nom: 3.2, cutoff: 2.8, ir: 10 },
   };
-
-  // Preset: 7" racing-style FPV quad, DYS X2812 900KV x4 (Motor Specs.png), 6S LiPo, 7x4 tri-blade
-  const DEFAULTS = { cells:6, mah:1800, par:1, chem:'lipo', vcell:3.7, crate:100, ir:8, dod:80, health:100,
-    psrc:'est', pdraw:150, pmode:'W', acc:0, rthr:65, refAlt:0, refTemp:59, wind:10, gust:18, temp:59, alt:0,
-    kv:900, rotors:4, prop:7, pitch:4, blades:'3', rpmf:82, meff:80, ct:0.118, cp:0.064, hovthr:'',
-    battw:280, dronew:720, payload:0, plmode:'whole', plpct:50, frontal:180, top:500, cd:1, fp:25 };
 
   // Typical static coefficients from pitch/diameter ratio. 2-blade base (9x4.7 → Ct≈0.090, Cp≈0.040);
   // tri-blade ≈ +25% thrust coefficient, +45% power coefficient at the same D/P.
@@ -845,21 +837,6 @@
     $('plBox').classList.toggle('hidden', $('plmode').value === 'whole');
   }
   $('plmode').addEventListener('change', () => { syncPayload(); calc(); saveForm(); });
-  $('preset').addEventListener('click', () => {
-    Object.entries(DEFAULTS).forEach(([k, val]) => { $(k).value = val; });
-    $('refSame').checked = true; $('refBox').classList.add('hidden');
-    $('prewarm').checked = false;
-    syncPsrc();
-    syncPayload();
-    calc();
-    saveForm();
-  });
-  $('example').addEventListener('click', () => {
-    Object.entries({ cells:4, mah:1500, par:1, chem:'lipo', vcell:3.7, ir:8 }).forEach(([k, val]) => { $(k).value = val; });
-    calc();
-    saveForm();
-  });
-
   // ---------- presets & auto-save (stored in this browser with localStorage) ----------
   const STORE_KEY = 'conjure.batteryCalc.v1';
   const SLOTS = 3;

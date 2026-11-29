@@ -37,6 +37,7 @@
   .slot button:disabled{opacity:.4;cursor:not-allowed}
   .slot button:disabled:hover{background:#000}
   #presetMsg.err{color:var(--red);font-weight:700}
+  .resetrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-top:12px;margin-top:2px;border-top:1px solid #222}
   @media (max-width:520px){.slot{grid-template-columns:1fr}}
   .hint{font-size:.75rem;color:var(--dim)}
   .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg);margin-top:12px}
@@ -106,6 +107,10 @@
       <legend>My Drone Presets</legend>
       <p class="hint" style="margin:0 0 12px">Save up to 3 of your builds in this browser. A preset keeps the battery, power draw, motors &amp; props, and airframe inputs. It doesn't keep the weather. Your current inputs are also kept automatically, so they're still here if you leave the page and come back.</p>
       <div id="presetSlots"></div>
+      <div class="resetrow">
+        <button type="button" id="resetAll">Reset to defaults</button>
+        <span class="hint">Puts every input back to its starting value. Saved presets aren't changed.</span>
+      </div>
       <p id="presetMsg" class="hint" role="status" aria-live="polite" style="margin:10px 0 0"></p>
     </fieldset>
 
@@ -903,6 +908,23 @@
     store.form = getFields(FORM_FIELDS);
     writeStore();
   }
+
+  // Reset every input to the starting value written in the page's HTML (presets are left alone)
+  $('resetAll').addEventListener('click', () => {
+    if (!confirm('Reset every input to its starting value? Saved presets are not changed.')) return;
+    FORM_FIELDS.forEach(id => {
+      const e = $(id);
+      if (e.type === 'checkbox') e.checked = e.defaultChecked;
+      else if (e.tagName === 'SELECT') e.value = ([...e.options].find(o => o.defaultSelected) || e.options[0]).value;
+      else e.value = e.defaultValue;
+    });
+    $('refBox').classList.toggle('hidden', $('refSame').checked);
+    syncPsrc();
+    syncPayload();
+    calc();
+    saveForm();
+    if (storageOk) presetMsg('All inputs reset to their starting values.');
+  });
 
   // Build the 3 preset rows
   const slotsBox = $('presetSlots');

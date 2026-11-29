@@ -27,21 +27,15 @@
   /* Flight Time Calculator button */
   .btn{background:#000;color:#fff;border:2px solid #000;padding:12px 28px;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
   .btn:hover,.btn:focus-visible{background:#fff;color:#000}
-
-  /* Logo flash during page change */
-  #flash{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;z-index:10}
-  #flash img{width:min(70vw,500px);height:auto}
-  #flash.on{animation:flash-bg 1.4s ease forwards;pointer-events:auto}
-  #flash.on img{animation:flash-logo 1.4s linear forwards}
-  @keyframes flash-bg{0%{opacity:0}15%{opacity:1}100%{opacity:1}}
-  @keyframes flash-logo{
-    0%{opacity:0} 15%{opacity:1} 30%{opacity:0} 45%{opacity:1}
-    60%{opacity:0} 75%{opacity:1} 100%{opacity:1}
-  }
-  @media (prefers-reduced-motion:reduce){#flash.on,#flash.on img{animation-duration:.4s}}
 </style>
+<link rel="stylesheet" href="transition.css">
+<script src="transition.js" defer></script>
 </head>
 <body>
+<div id="flash" aria-hidden="true">
+  <img src="Logo%202%20-%20No%20Background.png" alt="">
+</div>
+
 <main>
   <img class="logo" src="Logo%202%20-%20No%20Background.png" alt="Conjure Systems logo">
 
@@ -50,12 +44,8 @@
     <div id="card-body">Loading batteries.json…</div>
   </section>
 
-  <button class="btn" id="calc-btn" type="button">Flight Time Calculator</button>
+  <button class="btn" id="calc-btn" type="button" data-go="battery-calc/index.html">Flight Time Calculator</button>
 </main>
-
-<div id="flash" aria-hidden="true">
-  <img src="Logo%202%20-%20No%20Background.png" alt="">
-</div>
 
 <script>
 (() => {
@@ -109,17 +99,6 @@
         : '';
       showError(`Battery data error: ${err.message}${hint}`);
     });
-
-  // Button: flash the logo, then go to the calculator
-  const flash = document.getElementById('flash');
-  document.getElementById('calc-btn').addEventListener('click', () => {
-    const go = () => { window.location.href = 'battery-calc/index.html'; };
-    flash.classList.add('on');
-    flash.querySelector('img').addEventListener('animationend', go, { once: true });
-    setTimeout(go, 2000); // backup in case the browser has animations turned off
-  });
-  // Coming back with the browser Back button: clear the overlay
-  window.addEventListener('pageshow', () => flash.classList.remove('on'));
 })();
 </script>
 </body>

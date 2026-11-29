@@ -52,7 +52,18 @@
   .formula{font-family:ui-monospace,Consolas,monospace;border:1px dashed var(--red);border-radius:6px;padding:10px;margin-top:12px;overflow-wrap:anywhere}
   .tablewrap{overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
-  td,th{padding:6px 6px;border-bottom:1px solid #222;text-align:right;white-space:nowrap}
+  td,th{padding:6px 6px;border-bottom:1px solid #222;text-align:right;white-space:normal;overflow-wrap:break-word}
+  /* Narrow screens: tighter tables so every column fits without sideways scrolling */
+  @media (max-width:600px){
+    td,th{padding:5px 3px}
+    table{font-size:.82rem}
+    th{letter-spacing:0}
+    #windTable td:not(:first-child){white-space:nowrap}   /* keep each number with its unit */
+  }
+  @media (max-width:400px){
+    table{font-size:.75rem}
+    td,th{padding:4px 1px}
+  }
   td:first-child,th:first-child{text-align:left}
   th{color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em}
   tr.cur td{color:#fff;font-weight:700;background:#1a0000}
@@ -133,11 +144,12 @@
         </label>
         <label>Chemistry
           <select id="chem">
-            <option value="lipo">LiPo (3.7 V nominal)</option>
-            <option value="lihv">LiHV (3.8 V nominal)</option>
-            <option value="liion">Li-ion 18650/21700 (3.6 V)</option>
+            <option value="lipo">LiPo (3.7 V)</option>
+            <option value="lihv">LiHV (3.8 V)</option>
+            <option value="liion">Li-ion (3.6 V)</option>
             <option value="lifepo4">LiFePO4 (3.2 V)</option>
           </select>
+          <span class="hint">Nominal volts per cell. Li-ion = 18650/21700 cells.</span>
         </label>
         <label>Nominal cell voltage (V)
           <input id="vcell" type="number" min="0.1" step="0.05" value="3.7">
@@ -171,10 +183,10 @@
       <div class="grid">
         <label>Hover draw source
           <select id="psrc">
-            <option value="est">Estimate from motors &amp; props</option>
+            <option value="est">Estimate it</option>
             <option value="meas">I measured it</option>
           </select>
-          <span class="hint">Pick "I measured it" if you have a real figure from flight logs or the OSD.</span>
+          <span class="hint">"Estimate it" works it out from the motors &amp; props. Pick "I measured it" if you have a real figure from flight logs or the OSD.</span>
         </label>
         <label>Hover draw in calm air
           <input id="pdraw" type="number" min="0.1" step="1" value="200">
@@ -182,8 +194,9 @@
         <label>Units
           <select id="pmode">
             <option value="W">Watts (W)</option>
-            <option value="A">Amps (A) at nominal voltage</option>
+            <option value="A">Amps (A)</option>
           </select>
+          <span class="hint">Amps are converted at the nominal pack voltage.</span>
         </label>
         <label>Extra accessory load (W)
           <input id="acc" type="number" min="0" step="0.5" value="0">
@@ -287,10 +300,11 @@
         </label>
         <label>Payload during the flight
           <select id="plmode">
-            <option value="whole">Carried the whole flight</option>
-            <option value="drop">Dropped all at once</option>
-            <option value="steady">Emptied steadily (spreader)</option>
+            <option value="whole">Whole flight</option>
+            <option value="drop">Dropped</option>
+            <option value="steady">Emptied</option>
           </select>
+          <span class="hint">Dropped = released all at once. Emptied = a spreader or sprayer that empties steadily.</span>
         </label>
         <label id="plBox" class="hidden">Released by (% of flight time)
           <input id="plpct" type="number" min="1" max="99" step="1" value="50">
@@ -355,7 +369,7 @@
       <h2>Wind Table</h2>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Wind</th><th>Tilt</th><th>Power</th><th>Current</th><th>C-rate</th><th>Time</th></tr></thead>
+          <thead><tr><th>Wind</th><th>Tilt</th><th>Power</th><th>Current</th><th>C&#8209;rate</th><th>Time</th></tr></thead>
           <tbody id="windTable"></tbody>
         </table>
       </div>

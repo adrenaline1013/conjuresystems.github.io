@@ -1,7 +1,0 @@
-[
-  { "name": "DJI-Avata-2",  "cells": 4, "capacity_mAh": 2150, "weight_g": 146, "chemistry": "liion", "nominal_V": 14.76, "model": "BWX520-2150-14.76" },
-  { "name": "GN3",          "cells": 2, "capacity_mAh": 550,  "weight_g": 29,  "chemistry": "lipo" },
-  { "name": "Zeee",         "cells": 4, "capacity_mAh": 2200, "weight_g": 237, "chemistry": "lipo" },
-  { "name": "Ultra-Black",  "cells": 6, "capacity_mAh": 1550, "weight_g": 252, "chemistry": "lipo" },
-  { "name": "BetaFPV",      "cells": 1, "capacity_mAh": 260,  "weight_g": 7,   "chemistry": "lipo" }
-]

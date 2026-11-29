@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery & Hover Calculator</title>
+<style>
+  :root{
+    --bg:#000; --fg:#fff; --muted:#b8b8b8; --dim:#8a8a8a;
+    --red:#e10600; --panel:#070707; --ok:#3ddc84; --warn:#ffb020;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{border-bottom:2px solid var(--red);padding:20px 16px}
+  header .wrap{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:1.6rem;letter-spacing:.02em}
+  header p{margin:4px 0 0;color:var(--muted)}
+  main{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+  @media (max-width:880px){main{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  fieldset,.card{border:2px solid var(--red);border-radius:8px;padding:14px 16px 16px;margin:0;background:var(--panel);min-width:0}
+  legend{padding:0 8px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.85rem}
+  .card h2{margin:0 0 12px;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+  input,select{background:#000;color:var(--fg);border:1px solid var(--red);border-radius:5px;padding:8px 10px;font:inherit;font-size:1rem;width:100%}
+  input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
+  input:disabled,select:disabled{opacity:.6;cursor:not-allowed}
+  .hint{font-size:.75rem;color:var(--dim)}
+  .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg);margin-top:12px}
+  .check input{width:auto;accent-color:var(--red)}
+  .sub{margin-top:12px}
+  .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .stat{border:1px solid var(--red);border-radius:6px;padding:12px;min-width:0}
+  .stat .k{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .stat .v{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat .s{font-size:.8rem;color:var(--muted)}
+  .formula{font-family:ui-monospace,Consolas,monospace;border:1px dashed var(--red);border-radius:6px;padding:10px;margin-top:12px;overflow-wrap:anywhere}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
+  td,th{padding:6px 6px;border-bottom:1px solid #222;text-align:right;white-space:nowrap}
+  td:first-child,th:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em}
+  tr.cur td{color:#fff;font-weight:700;background:#1a0000}
+  .bk{display:grid;grid-template-columns:minmax(110px,1.2fr) 2fr auto;gap:6px 10px;align-items:center;font-size:.9rem}
+  .bar{height:10px;background:#1a1a1a;border-radius:3px;overflow:hidden}
+  .bar>span{display:block;height:100%;background:var(--red)}
+  .num{font-variant-numeric:tabular-nums;text-align:right}
+  .warn{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+  .warn li{border-left:4px solid var(--warn);padding:6px 10px;background:#140f00}
+  .warn li.bad{border-color:var(--red);background:#1a0000}
+  .warn li.good{border-color:var(--ok);background:#001a0a}
+  button{background:#000;color:#fff;border:2px solid var(--red);border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+  button:hover,button:focus-visible{background:var(--red)}
+  svg{width:100%;height:auto;display:block}
+  svg text{fill:#bbb;font-size:11px;font-family:system-ui,sans-serif}
+  details summary{cursor:pointer;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.85rem}
+  details p,details li{color:var(--muted);font-size:.88rem}
+  code{font-family:ui-monospace,Consolas,monospace;color:#fff}
+  .hidden{display:none}
+
+  /* Home button: white/black, red/white on hover */
+  button#home-btn{background:#fff;color:#000;border-color:#fff;font-weight:700;transition:background .2s,color .2s,border-color .2s}
+  button#home-btn:hover,button#home-btn:focus-visible{background:var(--red);color:#fff;border-color:var(--red)}
+
+  /* Logo flash overlay (off-white so the black logo shows, matches the homepage) */
+  #flash{position:fixed;inset:0;background:#faf9f6;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;z-index:10}
+  #flash img{width:min(70vw,500px);height:auto}
+  #flash.on{animation:flash-bg 1.4s ease forwards;pointer-events:auto}
+  #flash.on img{animation:flash-logo 1.4s linear forwards}
+  @keyframes flash-bg{0%{opacity:0}15%{opacity:1}100%{opacity:1}}
+  @keyframes flash-logo{
+    0%{opacity:0} 15%{opacity:1} 30%{opacity:0} 45%{opacity:1}
+    60%{opacity:0} 75%{opacity:1} 100%{opacity:1}
+  }
+  @media (prefers-reduced-motion:reduce){#flash.on,#flash.on img{animation-duration:.4s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Battery &amp; Hover Calculator</h1>
+      <p>7" racing-style FPV quad · DYS X2812 900KV · pack energy, hover and racing flight time, adjusted for wind, air density, temperature, and battery sag.</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button id="home-btn" type="button">Home</button>
+      <button id="preset" type="button">7" racer · X2812 6S preset</button>
+      <button id="example" type="button">Check: 4S 1500 mAh = 22.2 Wh</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ========== INPUTS ========== -->
+  <div class="col">
+    <fieldset>
+      <legend>1 · Battery Pack</legend>
+      <div class="grid">
+        <label>Cells in series (S)
+          <input id="cells" type="number" min="1" step="1" value="6">
+          <span class="hint">The X2812 900KV is rated for 6S.</span>
+        </label>
+        <label>Capacity per cell (mAh)
+          <input id="mah" type="number" min="1" step="50" value="1800">
+          <span class="hint">7" racing-style packs are usually 6S 1300–2200 mAh.</span>
+        </label>
+        <label>Parallel groups (P)
+          <input id="par" type="number" min="1" step="1" value="1">
+          <span class="hint">1 for a normal pack. 2 for a 4S2P pack.</span>
+        </label>
+        <label>Chemistry
+          <select id="chem">
+            <option value="lipo">LiPo (3.7 V nominal)</option>
+            <option value="lihv">LiHV (3.8 V nominal)</option>
+            <option value="liion">Li-ion 18650/21700 (3.6 V)</option>
+            <option value="lifepo4">LiFePO4 (3.2 V)</option>
+          </select>
+        </label>
+        <label>Nominal cell voltage (V)
+          <input id="vcell" type="number" min="0.1" step="0.05" value="3.7">
+        </label>
+        <label>Continuous C rating
+          <input id="crate" type="number" min="1" step="1" value="100">
+          <span class="hint">From the label. Real-world capability is often lower.</span>
+        </label>
+        <label>Internal resistance per cell (mΩ)
+          <input id="ir" type="number" min="0" step="0.5" value="8">
+          <span class="hint">Read from a smart charger if you can.</span>
+        </label>
+        <label>Usable depth of discharge (%)
+          <input id="dod" type="number" min="1" max="100" step="1" value="80">
+          <span class="hint">80% leaves a 20% landing reserve.</span>
+        </label>
+        <label>Battery health (%)
+          <input id="health" type="number" min="1" max="100" step="1" value="100">
+          <span class="hint">Capacity left compared with new.</span>
+        </label>
+      </div>
+      <label class="check"><input id="prewarm" type="checkbox"> Pack is pre-warmed to ~77 °F (otherwise uses the outside temperature)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>2 · Power Draw</legend>
+      <div class="grid">
+        <label>Hover draw source
+          <select id="psrc">
+            <option value="est">Estimate from motors &amp; props</option>
+            <option value="meas">I measured it</option>
+          </select>
+          <span class="hint">Pick "I measured it" if you have a real figure from flight logs or the OSD.</span>
+        </label>
+        <label>Hover draw in calm air
+          <input id="pdraw" type="number" min="0.1" step="1" value="200">
+        </label>
+        <label>Units
+          <select id="pmode">
+            <option value="W">Watts (W)</option>
+            <option value="A">Amps (A) at nominal voltage</option>
+          </select>
+        </label>
+        <label>Extra accessory load (W)
+          <input id="acc" type="number" min="0" step="0.5" value="0">
+          <span class="hint">Camera, VTX, lights, etc. if NOT already in the draw above.</span>
+        </label>
+        <label>Average throttle when racing (%)
+          <input id="rthr" type="number" min="1" max="100" step="1" value="65">
+          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%.</span>
+        </label>
+      </div>
+      <label class="check"><input id="refSame" type="checkbox" checked> The draw was measured at the same altitude and temperature as the flight</label>
+      <div id="refBox" class="grid sub hidden">
+        <label>Altitude where measured (ft)
+          <input id="refAlt" type="number" step="100" value="0">
+        </label>
+        <label>Temperature where measured (°F)
+          <input id="refTemp" type="number" step="1" value="59">
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>3 · Environment</legend>
+      <div class="grid">
+        <label>Sustained wind (mph)
+          <input id="wind" type="number" min="0" step="1" value="10">
+        </label>
+        <label>Gust speed (mph)
+          <input id="gust" type="number" min="0" step="1" value="18">
+          <span class="hint">Used for the worst-case estimate.</span>
+        </label>
+        <label>Air temperature (°F)
+          <input id="temp" type="number" step="1" value="59">
+        </label>
+        <label>Field altitude (ft above sea level)
+          <input id="alt" type="number" step="100" value="0">
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>4 · Motors &amp; Props</legend>
+      <p class="hint" style="margin:0 0 12px">From <b>Motor Specs.png</b>: DYS X2812 900KV (set of 4), rated for 6S LiPo, recommended prop CF 9×4.7, M3×19 mount, 4 mm shaft. This aircraft is a <b>7" racing-style FPV quad</b>, so the props are limited to 7". The motors run with less load than their 9" rating, which means lower current and cooler running but less thrust. The listing has no thrust table, so thrust and power are estimated from the prop coefficients below.</p>
+      <div class="grid">
+        <label>Motor KV (RPM per volt)
+          <input id="kv" type="number" min="1" step="10" value="900">
+        </label>
+        <label>Number of motors
+          <input id="rotors" type="number" min="1" step="1" value="4">
+        </label>
+        <label>Prop diameter (in)
+          <input id="prop" type="number" min="0.5" step="0.1" value="7">
+          <span class="hint">A 7" frame has clearance for up to 7" props.</span>
+        </label>
+        <label>Prop pitch (in)
+          <input id="pitch" type="number" min="0.5" step="0.1" value="4">
+        </label>
+        <label>Blades per prop
+          <select id="blades">
+            <option value="2">2 (bi-blade)</option>
+            <option value="3" selected>3 (tri-blade)</option>
+          </select>
+          <span class="hint">Tri-blades are common on racing-style builds. They give more grip and thrust but draw more current.</span>
+        </label>
+        <label>Loaded RPM (% of KV × volts)
+          <input id="rpmf" type="number" min="1" max="100" step="1" value="82">
+          <span class="hint">The prop's load pulls RPM below the no-load figure. 80–85% is typical.</span>
+        </label>
+        <label>Motor + ESC efficiency (%)
+          <input id="meff" type="number" min="1" max="100" step="1" value="80">
+        </label>
+        <label>Prop thrust coefficient (Ct)
+          <input id="ct" type="number" min="0.001" step="0.001" value="0.118">
+          <span class="hint">Fills in automatically from diameter and pitch. Overwrite it with test data if you have some.</span>
+        </label>
+        <label>Prop power coefficient (Cp)
+          <input id="cp" type="number" min="0.001" step="0.001" value="0.064">
+          <span class="hint">Fills in automatically from diameter, pitch and blade count.</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>5 · Airframe</legend>
+      <div class="grid">
+        <label>All-up weight with battery (g)
+          <input id="auw" type="number" min="1" step="10" value="1000">
+          <span class="hint">7" racing-style on 6S is about 850–1100 g. Weigh yours with the pack fitted.</span>
+        </label>
+        <label>Frontal area (cm²)
+          <input id="frontal" type="number" min="1" step="5" value="180">
+          <span class="hint">Area of the aircraft seen from the front. Low-profile racing frames are about 150–200.</span>
+        </label>
+        <label>Top-down area (cm²)
+          <input id="top" type="number" min="1" step="10" value="500">
+          <span class="hint">Area seen from above: frame, arms, motors, battery. About 400–600 cm² for a 7". The wind hits this when the quad tilts hard.</span>
+        </label>
+        <label>Drag coefficient (Cd)
+          <input id="cd" type="number" min="0.1" step="0.05" value="1">
+          <span class="hint">About 0.9–1.0 for a slim racing frame. Up to 1.3 for bulky open frames.</span>
+        </label>
+        <label>Profile power share (%)
+          <input id="fp" type="number" min="0" max="80" step="1" value="25">
+          <span class="hint">Share of rotor power spent on blade drag. Usually 20–30%.</span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+
+  <!-- ========== RESULTS ========== -->
+  <div class="col">
+    <section class="card">
+      <h2>Results</h2>
+      <div class="big">
+        <div class="stat"><div class="k">Pack energy (nominal)</div><div class="v" id="whNom">—</div><div class="s" id="whNomSub"></div></div>
+        <div class="stat"><div class="k">Usable energy</div><div class="v" id="whUse">—</div><div class="s" id="whUseSub"></div></div>
+        <div class="stat"><div class="k">Hover time · calm</div><div class="v" id="tCalm">—</div><div class="s" id="tCalmSub"></div></div>
+        <div class="stat"><div class="k">Hover time · <span id="windLbl">wind</span></div><div class="v" id="tWind">—</div><div class="s" id="tWindSub"></div></div>
+        <div class="stat"><div class="k">Worst case · <span id="gustLbl">gusts</span></div><div class="v" id="tGust">—</div><div class="s" id="tGustSub"></div></div>
+        <div class="stat"><div class="k">Racing · <span id="raceLbl">65%</span> throttle</div><div class="v" id="tRace">—</div><div class="s" id="tRaceSub"></div></div>
+        <div class="stat"><div class="k">Max holdable wind</div><div class="v" id="vmax">—</div><div class="s" id="vmaxSub"></div></div>
+      </div>
+      <div class="formula" id="formula">—</div>
+    </section>
+
+    <section class="card">
+      <h2>Warnings &amp; Checks</h2>
+      <ul class="warn" id="warnings"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Motors &amp; Props · DYS X2812 900KV</h2>
+      <div class="tablewrap"><table><tbody id="motorTable"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Hover Time vs Wind Speed</h2>
+      <div id="chart"></div>
+    </section>
+
+    <section class="card">
+      <h2>Wind Table</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Wind</th><th>Tilt</th><th>Power</th><th>Current</th><th>C-rate</th><th>Time</th></tr></thead>
+          <tbody id="windTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Where the Power Goes · <span id="bkLbl">at sustained wind</span></h2>
+      <div class="bk" id="breakdown"></div>
+    </section>
+
+    <section class="card">
+      <h2>Battery Under Load</h2>
+      <div class="tablewrap"><table><tbody id="battTable"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>How the math works</summary>
+        <ol>
+          <li><b>Pack energy:</b> <code>Wh = S × V<sub>cell</sub> × (mAh ÷ 1000) × P</code>. Example: 4 × 3.7 V × 1.5 Ah = 22.2 Wh.</li>
+          <li><b>Usable energy:</b> nominal Wh × depth of discharge × health × cold-temperature factor. LiPo loses about 8% at 50 °F, 20% at 32 °F, and 35% at 14 °F.</li>
+          <li><b>Air density:</b> standard atmosphere pressure at your altitude, combined with your actual temperature (<code>ρ = p ÷ (287.05 × T)</code>).</li>
+          <li><b>Hover physics (momentum theory):</b> induced velocity <code>v<sub>h</sub> = √(T ÷ 2ρA)</code> across the total rotor disk area. Induced power is <code>1.15 × T × v<sub>i</sub></code>.</li>
+          <li><b>Calibration:</b> the calm-air draw you enter sets an overall efficiency for the motors, ESCs, and props. Every other condition is scaled from that measured point, so the result is grounded in your real aircraft.</li>
+          <li><b>Wind:</b> to hold position, the aircraft tilts into the wind. Drag is <code>D = ½ρV²·Cd·(A<sub>front</sub>·cosα + A<sub>top</sub>·sinα)</code>, because the more it tilts, the more of its top surface faces the wind and thrust becomes <code>√(W² + D²)</code>. Induced velocity is solved with Glauert's forward-flight equation, and parasite power is <code>D × V</code>.</li>
+          <li><b>Battery sag:</b> current comes from <code>I = (V − √(V² − 4RP)) ÷ 2R</code>. The I²R heat in the pack counts against flight time.</li>
+          <li><b>Motors &amp; props:</b> loaded RPM = KV × pack volts × loaded-RPM %. Static thrust is <code>T = Ct·ρ·n²·D⁴</code> and shaft power is <code>P = Cp·ρ·n³·D⁵</code>, where n is revolutions per second. The hover estimate finds the RPM where the motors together lift the all-up weight, then divides shaft power by motor + ESC efficiency. Ct ≈ 0.125·√(pitch/dia) and Cp ≈ 0.077·(pitch/dia) are typical two-blade values. Real thrust-stand data is better.</li>
+          <li><b>Racing estimate:</b> throttle is treated as a fraction of max RPM, and prop power scales with RPM³. So 65% throttle uses about 27% of full-throttle power. This assumes still air. Fast forward flight unloads the props slightly, so real racing times can run a little longer. Long full-throttle straights make them shorter.</li>
+          <li><b>Max wind:</b> the speed where full thrust tilted into the wind only just balances drag. At that point you have zero control margin.</li>
+        </ol>
+        <p><b>Why light wind can <i>increase</i> hover time:</b> moving air passing through the rotors means they work less hard to make lift. This is called <i>translational lift</i>. As wind rises, drag grows with the cube of speed and takes over. Gusty, turbulent air costs extra because the motors keep correcting. The gust column gives you a conservative figure.</p>
+        <p><b>Not modelled:</b> rotor H-force and blade-flapping effects, prop wash interaction, motor heating, and the voltage drop over the discharge curve. Plan with the worst-case number and the landing reserve.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const num = id => parseFloat($(id).value);
+  const G = 9.80665, KAPPA = 1.15, MPH = 0.44704;
+
+  const CHEM = {
+    lipo:    { nom: 3.7, cutoff: 3.5, ir: 8 },
+    lihv:    { nom: 3.8, cutoff: 3.5, ir: 8 },
+    liion:   { nom: 3.6, cutoff: 3.0, ir: 20 },
+    lifepo4: { nom: 3.2, cutoff: 2.8, ir: 10 },
+  };
+
+  // Preset: 7" racing-style FPV quad, DYS X2812 900KV x4 (Motor Specs.png), 6S LiPo, 7x4 tri-blade
+  const DEFAULTS = { cells:6, mah:1800, par:1, chem:'lipo', vcell:3.7, crate:100, ir:8, dod:80, health:100,
+    psrc:'est', pdraw:150, pmode:'W', acc:0, rthr:65, refAlt:0, refTemp:59, wind:10, gust:18, temp:59, alt:0,
+    kv:900, rotors:4, prop:7, pitch:4, blades:'3', rpmf:82, meff:80, ct:0.118, cp:0.064,
+    auw:1000, frontal:180, top:500, cd:1, fp:25 };
+
+  // Typical static coefficients from pitch/diameter ratio. 2-blade base (9x4.7 → Ct≈0.090, Cp≈0.040);
+  // tri-blade ≈ +25% thrust coefficient, +45% power coefficient at the same D/P.
+  function propCoeffs(dia, pitch, blades) {
+    const r = pitch / dia;
+    const kt = blades === 3 ? 1.25 : 1, kp = blades === 3 ? 1.45 : 1;
+    return { ct: +(0.125 * Math.sqrt(r) * kt).toFixed(3), cp: +(0.077 * r * kp).toFixed(3) };
+  }
+
+  // ---------- physics helpers ----------
+  function airDensity(altFt, tempF) {
+    const h = altFt * 0.3048;
+    const p = 101325 * Math.pow(1 - 2.25577e-5 * h, 5.25588);
+    const T = (tempF - 32) * 5 / 9 + 273.15;
+    return p / (287.05 * T);
+  }
+  const fToC = f => (f - 32) * 5 / 9;
+
+  // LiPo capacity available vs cell temperature (°C)
+  const TEMP_TABLE = [[-20,0.5],[-10,0.65],[0,0.8],[10,0.92],[20,1],[40,1],[50,0.95]];
+  function tempFactor(c) {
+    const t = TEMP_TABLE;
+    if (c <= t[0][0]) return t[0][1];
+    for (let i = 1; i < t.length; i++) {
+      if (c <= t[i][0]) {
+        const [a, fa] = t[i-1], [b, fb] = t[i];
+        return fa + (fb - fa) * (c - a) / (b - a);
+      }
+    }
+    return t[t.length-1][1];
+  }
+
+  // Glauert: v_i = v_h^2 / sqrt((V cosα)^2 + (V sinα + v_i)^2), solved by bisection
+  function inducedVelocity(vh, V, alpha) {
+    if (V <= 1e-6) return vh;
+    const Vc = V * Math.cos(alpha), Vs = V * Math.sin(alpha);
+    let lo = 0, hi = vh;
+    for (let i = 0; i < 80; i++) {
+      const m = (lo + hi) / 2;
+      const f = m - vh * vh / Math.sqrt(Vc * Vc + (Vs + m) * (Vs + m));
+      if (f > 0) hi = m; else lo = m;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function rotorState(V, rho, ac) {
+    // Drag area grows with tilt: frontal·cosα + top·sinα. Solve tilt and drag together.
+    const q = 0.5 * rho * V * V;
+    let alpha = 0, D = 0;
+    for (let i = 0; i < 60; i++) {
+      D = q * (ac.CdA * Math.cos(alpha) + ac.CdAt * Math.sin(alpha));
+      alpha = 0.5 * alpha + 0.5 * Math.atan2(D, ac.W);
+    }
+    D = q * (ac.CdA * Math.cos(alpha) + ac.CdAt * Math.sin(alpha));
+    const T = Math.hypot(ac.W, D);
+    const vh = Math.sqrt(T / (2 * rho * ac.Adisk));
+    const vi = inducedVelocity(vh, V, alpha);
+    return { D, T, alpha, Pi: KAPPA * T * vi, Pp: D * V };
+  }
+
+  // ---------- formatting ----------
+  const f = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d) : '—';
+  const trim = n => String(+n.toFixed(4));
+  function fmtTime(min) {
+    if (!Number.isFinite(min) || min <= 0) return '—';
+    const tot = Math.round(min * 60);
+    return `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}`;
+  }
+
+  // ---------- main calc ----------
+  function calc() {
+    const v = {};
+    ['cells','mah','par','vcell','crate','ir','dod','health','pdraw','acc','refAlt','refTemp',
+     'wind','gust','temp','alt','auw','rotors','prop','frontal','cd','fp',
+     'kv','pitch','rpmf','meff','ct','cp','rthr','top'].forEach(k => v[k] = num(k));
+    const chem = CHEM[$('chem').value];
+    const pmode = $('pmode').value;
+    const est = $('psrc').value === 'est';
+    const refSame = $('refSame').checked;
+    const prewarm = $('prewarm').checked;
+
+    const required = ['cells','mah','par','vcell','auw','rotors','prop','frontal','cd','kv','ct','cp','rpmf','meff'];
+    if (!est) required.push('pdraw');
+    if (required.some(k => !(v[k] > 0)) || !Number.isFinite(v.temp) || !Number.isFinite(v.alt)) {
+      $('formula').textContent = 'Enter positive values in every required field.';
+      return;
+    }
+    const acc = v.acc > 0 ? v.acc : 0;
+    const wind = v.wind > 0 ? v.wind : 0;
+    const gust = Math.max(v.gust > 0 ? v.gust : 0, wind);
+    const fp = Math.min(Math.max((v.fp || 0) / 100, 0), 0.8);
+
+    // --- Battery ---
+    const S = Math.round(v.cells), P = Math.round(v.par);
+    const AhCell = v.mah / 1000, Ah = AhCell * P;
+    const Vnom = S * v.vcell;
+    const WhNom = Vnom * Ah;
+    const battC = prewarm ? 25 : fToC(v.temp);
+    const tf = tempFactor(battC);
+    const dod = Math.min(Math.max(v.dod || 0, 0), 100) / 100;
+    const health = Math.min(Math.max(v.health || 0, 0), 100) / 100;
+    const WhUse = WhNom * dod * health * tf;
+    const R = S * (v.ir > 0 ? v.ir : 0) / 1000 / P;
+
+    function batt(Pload) {
+      const disc = Vnom * Vnom - 4 * R * Pload;
+      if (disc < 0) return { feasible: false };
+      const I = R > 0 ? (Vnom - Math.sqrt(disc)) / (2 * R) : Pload / Vnom;
+      const loss = I * I * R;
+      const Pb = Pload + loss;
+      return { feasible: true, I, loss, Pb, Vsag: Vnom - I * R, C: I / Ah, min: WhUse / Pb * 60 };
+    }
+
+    // --- Air & aircraft ---
+    const rho = airDensity(v.alt, v.temp);
+    const rhoRef = refSame ? rho : airDensity(v.refAlt || 0, Number.isFinite(v.refTemp) ? v.refTemp : 59);
+    const ac = {
+      W: v.auw / 1000 * G,
+      Adisk: Math.round(v.rotors) * Math.PI * Math.pow(v.prop * 0.0254 / 2, 2),
+      CdA: v.cd * v.frontal / 1e4,
+      CdAt: v.cd * (v.top > 0 ? v.top : v.frontal) / 1e4,
+    };
+
+    // --- Motors & props (static prop model) ---
+    const nMot = Math.round(v.rotors);
+    const Dm = v.prop * 0.0254;
+    const meff = Math.min(v.meff, 100) / 100;
+    const rpmf = Math.min(v.rpmf, 100) / 100;
+    const thrustAt = (n, r) => v.ct * r * n * n * Math.pow(Dm, 4);      // N per motor
+    const shaftAt  = (n, r) => v.cp * r * n * n * n * Math.pow(Dm, 5);  // W per motor
+    const rpmNoLoad = v.kv * Vnom;
+    const rpmFull = v.kv * S * 4.2;
+    const nMaxNom = rpmNoLoad * rpmf / 60;                              // rev/s, loaded, no sag
+    // Full throttle: solve RPM / current / voltage sag together (sag slows the motors)
+    let Vl = Vnom, Ifull = 0;
+    for (let i = 0; i < 100; i++) {
+      const n = v.kv * Vl * rpmf / 60;
+      const Pl = nMot * shaftAt(n, rho) / meff + acc;
+      Ifull = 0.5 * Ifull + 0.5 * (Pl / Vl);
+      Vl = Math.max(Vnom - Ifull * R, 0.3 * Vnom);
+    }
+    const nMax = v.kv * Vl * rpmf / 60;
+    const TmaxMotor = thrustAt(nMax, rho);
+    const Tmax = nMot * TmaxMotor;
+    const twr = Tmax / ac.W;
+    const PmaxElec = nMot * shaftAt(nMax, rho) / meff;
+    const full = { I: Ifull, C: Ifull / Ah, V: Vl };
+    const Thov = ac.W / nMot;
+    const nHovAt = r => Math.sqrt(Thov / (v.ct * r * Math.pow(Dm, 4)));
+    const nHov = nHovAt(rho);
+    const PestRef = nMot * shaftAt(nHovAt(rhoRef), rhoRef) / meff;
+    const hovThrottle = nHov / nMaxNom;
+
+    // --- Racing / freestyle: average throttle → RPM fraction, power ∝ RPM³ (still air) ---
+    const rthr = Math.min(Math.max(v.rthr > 0 ? v.rthr : 65, 1), 100) / 100;
+    const raceThr = Math.max(rthr, hovThrottle);   // can't average below hover throttle
+    const raceP = nMot * shaftAt(raceThr * nMaxNom, rho) / meff + acc;
+
+    // --- Calibrate efficiency from calm hover draw (estimated or measured) ---
+    let Pentered;
+    if (est) { Pentered = PestRef; $('pdraw').value = Math.round(PestRef); }
+    else Pentered = pmode === 'A' ? v.pdraw * Vnom : v.pdraw;
+    const ref = rotorState(0, rhoRef, ac);
+    const PmechRef = ref.Pi / (1 - fp);
+    const P0ref = fp * PmechRef;
+    const eta = PmechRef / Pentered;
+
+    function at(mph) {
+      const V = mph * MPH;
+      const r = rotorState(V, rho, ac);
+      const P0 = P0ref * rho / rhoRef;
+      const mech = r.Pi + P0 + r.Pp;
+      const elec = mech / eta + acc;
+      return { ...r, P0, mech, elec, mph, b: batt(elec) };
+    }
+
+    // --- Max holdable wind ---
+    const Dmax = Tmax > ac.W ? Math.sqrt(Tmax * Tmax - ac.W * ac.W) : 0;
+    const tiltMaxRad = Math.acos(Math.min(ac.W / Tmax, 1));
+    const CdAmax = ac.CdA * Math.cos(tiltMaxRad) + ac.CdAt * Math.sin(tiltMaxRad);
+    const VmaxMph = Math.sqrt(2 * Dmax / (rho * CdAmax)) / MPH;
+    const tiltMax = tiltMaxRad * 180 / Math.PI;
+
+    const calm = at(0), sw = at(wind), gw = at(gust);
+
+    // --- Headline ---
+    $('whNom').textContent = `${f(WhNom)} Wh`;
+    $('whNomSub').textContent = `${f(Vnom, 1)} V nominal · ${trim(Ah * 1000)} mAh`;
+    $('whUse').textContent = `${f(WhUse)} Wh`;
+    $('whUseSub').textContent = `${Math.round(dod*100)}% DoD · ${Math.round(health*100)}% health · ${Math.round(tf*100)}% at ${f(battC*9/5+32,0)} °F`;
+    const setT = (id, s, over) => {
+      if (over) { $(id).textContent = 'N/A'; $(id + 'Sub').textContent = 'Above max holdable wind'; return; }
+      if (!s.b.feasible) { $(id).textContent = 'N/A'; $(id + 'Sub').textContent = 'Pack cannot supply this power'; return; }
+      $(id).textContent = fmtTime(s.b.min);
+      $(id + 'Sub').textContent = `${f(s.b.min,1)} min · ${f(s.elec,0)} W · ${f(s.b.I,1)} A`;
+    };
+    setT('tCalm', calm, false);
+    setT('tWind', sw, wind > VmaxMph);
+    setT('tGust', gw, gust > VmaxMph);
+    $('windLbl').textContent = `${trim(wind)} mph`;
+    $('gustLbl').textContent = `${trim(gust)} mph`;
+    const race = batt(raceP);
+    $('raceLbl').textContent = `${Math.round(raceThr * 100)}%`;
+    if (race.feasible) {
+      $('tRace').textContent = fmtTime(race.min);
+      $('tRaceSub').textContent = `${f(race.min,1)} min · ${f(raceP,0)} W avg · ${f(race.I,1)} A`;
+    } else { $('tRace').textContent = 'N/A'; $('tRaceSub').textContent = 'Pack cannot supply this power'; }
+    $('vmax').textContent = `${f(VmaxMph, 0)} mph`;
+    $('vmaxSub').textContent = `Theoretical · ${f(tiltMax,0)}° tilt at full throttle · TWR ${f(twr,1)}:1`;
+
+    // --- Motor table ---
+    const g = n => `${f(n / G * 1000, 0)} g`;
+    $('motorTable').innerHTML = [
+      ['No-load RPM (nominal / full charge)', `${f(rpmNoLoad,0)} / ${f(rpmFull,0)}`],
+      ['Est. max RPM (loaded, with sag)', `${f(nMax * 60, 0)} at ${f(full.V,1)} V`],
+      ['Max thrust per motor', g(TmaxMotor)],
+      ['Max thrust total', `${g(Tmax)} · TWR ${f(twr,1)}:1`],
+      ['Hover thrust per motor', g(Thov)],
+      ['Hover RPM / approx. throttle', `${f(nHov*60,0)} · ${f(hovThrottle*100,0)}%`],
+      ['Hover draw (calm, ' + (est ? 'estimated' : 'measured') + ')', `${f(Pentered,0)} W · ${f(Pentered/Vnom,1)} A`],
+      ['Full-throttle power', `${f(PmaxElec,0)} W`],
+      ['Full-throttle current', `${f(full.I,1)} A total · ${f(full.I/nMot,1)} A per motor · ${f(full.C,1)}C`],
+    ].map(([k, val]) => `<tr><td>${k}</td><td>${val}</td></tr>`).join('');
+
+    const parTxt = P > 1 ? ` × ${P}P` : '';
+    $('formula').textContent = `${S} cells × ${trim(v.vcell)} V × ${trim(AhCell)} Ah${parTxt} = ${f(WhNom)} Wh`;
+
+    // --- Wind table ---
+    const winds = [...new Set([0,5,10,15,20,25,30,35,40, wind, gust].map(w => +w.toFixed(1)))].sort((a,b) => a-b);
+    $('windTable').innerHTML = winds.map(w => {
+      const s = at(w);
+      const over = w > VmaxMph;
+      const cls = (w === +wind.toFixed(1) || w === +gust.toFixed(1)) ? ' class="cur"' : '';
+      if (over) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
+      if (!s.b.feasible) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
+      return `<tr${cls}><td>${trim(w)} mph</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(s.b.min)}</td></tr>`;
+    }).join('');
+
+    // --- Chart ---
+    const xMaxChart = Math.max(10, Math.min(50, Math.floor(VmaxMph)));
+    const pts = [];
+    for (let w = 0; w <= xMaxChart + 1e-9; w += 0.5) {
+      const s = at(w);
+      if (s.b.feasible && w <= VmaxMph) pts.push({ x: w, y: s.b.min });
+    }
+    drawChart(pts, xMaxChart, wind, gust);
+
+    // --- Breakdown at sustained wind ---
+    const bs = wind > VmaxMph ? calm : sw;
+    $('bkLbl').textContent = wind > VmaxMph ? 'calm (wind exceeds limit)' : `${trim(wind)} mph`;
+    if (bs.b.feasible) {
+      const items = [
+        ['Induced (lift)', bs.Pi / eta],
+        ['Profile (blade drag)', bs.P0 / eta],
+        ['Parasite (body drag)', bs.Pp / eta],
+        ['Accessories', acc],
+        ['Battery I²R heat', bs.b.loss],
+      ];
+      const tot = bs.b.Pb;
+      $('breakdown').innerHTML = items.map(([n, p]) =>
+        `<div>${n}</div><div class="bar"><span style="width:${(p/tot*100).toFixed(1)}%"></span></div><div class="num">${f(p,1)} W · ${f(p/tot*100,0)}%</div>`
+      ).join('') + `<div><b>Total from cells</b></div><div></div><div class="num"><b>${f(tot,1)} W</b></div>`;
+    } else {
+      $('breakdown').innerHTML = '<div>Pack cannot supply this power.</div>';
+    }
+
+    // --- Battery under load (at sustained wind, or calm if over limit) ---
+    const bb = bs.b;
+    const perCellSag = bb.feasible ? bb.Vsag / S : NaN;
+    $('battTable').innerHTML = [
+      ['Pack nominal voltage', `${f(Vnom,2)} V`],
+      ['Pack internal resistance', `${f(R*1000,1)} mΩ`],
+      ['Current draw', `${f(bb.I,1)} A`],
+      ['C-rate', `${f(bb.C,1)}C of ${trim(v.crate || 0)}C rated`],
+      ['Loaded voltage (mid-pack)', `${f(bb.Vsag,2)} V · ${f(perCellSag,2)} V/cell`],
+      ['Sag', `${f(bb.I*R,2)} V`],
+      ['Heat in pack', `${f(bb.loss,1)} W`],
+      ['Air density', `${f(rho,3)} kg/m³ (${f(rho/1.225*100,0)}% of sea level)`],
+      ['Implied drivetrain efficiency', `${f(eta*100,0)}%`],
+      ['Disk loading', `${f(ac.W/ac.Adisk,0)} N/m²`],
+    ].map(([k, val]) => `<tr><td>${k}</td><td>${val}</td></tr>`).join('');
+
+    // --- Warnings ---
+    const W = [];
+    if (eta > 0.85) W.push(['bad', `The hover draw looks too low for ${trim(v.auw)} g on ${trim(v.prop)}" props. It implies ${f(eta*100,0)}% efficiency, which physics doesn't allow. Check the weight, prop size, or draw.`]);
+    else if (eta < 0.2) W.push(['warn', `The implied drivetrain efficiency is only ${f(eta*100,0)}%. Check the draw and weight, or expect a very inefficient setup.`]);
+    if (!calm.b.feasible) W.push(['bad', 'The pack cannot deliver the calm hover power through its internal resistance. Use a bigger or higher-voltage pack.']);
+    if (bb.feasible && v.crate > 0) {
+      const peak = gw.b.feasible ? gw.b.C : bb.C;
+      if (peak > v.crate) W.push(['bad', `Gust current is ${f(peak,1)}C, above the ${trim(v.crate)}C rating. The pack will overheat and sag hard.`]);
+      else if (peak > 0.8 * v.crate) W.push(['warn', `Gust current is ${f(peak,1)}C, within 20% of the ${trim(v.crate)}C rating.`]);
+    }
+    if (bb.feasible && perCellSag < chem.cutoff + 0.15) W.push(['warn', `Loaded voltage is ${f(perCellSag,2)} V/cell at mid-pack, close to the ${chem.cutoff} V cutoff. Low-voltage alarms will trigger before the estimate says.`]);
+    if (gust > VmaxMph) W.push(['bad', `${trim(gust)} mph gusts exceed the ${f(VmaxMph,0)} mph the aircraft can hold. It will be blown downwind.`]);
+    else if (wind > 0.6 * VmaxMph) W.push(['warn', `Sustained wind is ${f(wind/VmaxMph*100,0)}% of the holdable limit. That leaves little control authority.`]);
+    if (sw.alpha * 180 / Math.PI > 30 && wind <= VmaxMph) W.push(['warn', `Holding position needs ${f(sw.alpha*180/Math.PI,0)}° of tilt. Some flight controllers limit the angle to 30–45° in stabilised modes.`]);
+    if (battC < 10) W.push(['warn', `Pack temperature is about ${f(battC*9/5+32,0)} °F, so capacity is cut to ${Math.round(tf*100)}%. Pre-warm packs to about 77 °F before flying.`]);
+    if (S < 6) W.push(['warn', `The X2812 900KV listing specifies 6S. On ${S}S you get only about ${f(S/6*100,0)}% of the RPM, so thrust and top speed drop a lot and current at hover rises.`]);
+    if (S > 6) W.push(['bad', `${S}S is above the 6S the X2812 900KV listing specifies. Overspeed and over-current could damage the motors or ESCs.`]);
+    if (v.prop > 7.2) W.push(['bad', `A ${trim(v.prop)}" prop is too big for a 7" frame. The props will strike the frame or each other.`]);
+    if (v.prop > 9.5 || v.pitch > 5.5) W.push(['warn', `The prop is bigger than the listed CF 9×4.7. Expect more current per motor, so check motor temperature after a short flight.`]);
+    if (v.prop <= 7.2 && v.kv < 1200 && S >= 6) W.push(['warn', `${trim(v.kv)}KV is low for a 7" racing-style quad. 6S 7" builds usually run 1300–1600KV. These motors are designed for 9" props, so on 7" they make less thrust (thrust-to-weight about ${f(twr,1)}:1) and will feel soft on punch-outs. They will run cool and efficient.`]);
+    if (twr < 1.3) W.push(['bad', `The thrust-to-weight ratio is only ${f(twr,1)}:1. That isn't enough margin to hover and control the aircraft safely.`]);
+    else if (twr < 2) W.push(['warn', `The thrust-to-weight ratio is ${f(twr,1)}:1. It will fly, but it will be sluggish in wind. 2:1 is the usual minimum.`]);
+    else if (twr < 5) W.push(['warn', `The thrust-to-weight ratio is ${f(twr,1)}:1. Racing-style 7" quads usually have 6:1 or more for hard acceleration and recovering from dives.`]);
+    if (rthr < hovThrottle) W.push(['warn', `The racing throttle (${Math.round(rthr*100)}%) is below hover throttle (${f(hovThrottle*100,0)}%), so the racing estimate uses hover throttle instead.`]);
+    if (hovThrottle > 0.7) W.push(['warn', `Hover is at about ${f(hovThrottle*100,0)}% throttle, which leaves little headroom. The aircraft is heavy for these motors and props.`]);
+    if (v.crate > 0 && full.C > v.crate) W.push(['warn', `Full throttle pulls about ${f(full.I,0)} A (${f(full.C,1)}C), which exceeds the ${trim(v.crate)}C pack rating. Keep punch-outs short.`]);
+    if (est) W.push(['warn', 'The hover draw is estimated from typical prop coefficients, because the listing has no thrust table. Switch to "I measured it" once you have flight-log data.']);
+    if (dod > 0.85) W.push(['warn', `A ${Math.round(dod*100)}% depth of discharge shortens LiPo life. 80% is the usual planning limit.`]);
+    if (wind > 0) W.push(['good', 'In steady wind, translational lift can lower hover power. Plan with the worst-case gust figure, because turbulence adds control effort.']);
+    if (!W.some(w => w[0] !== 'good')) W.unshift(['good', 'All checks passed for these inputs.']);
+    $('warnings').innerHTML = W.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+  }
+
+  function drawChart(pts, xMax, wind, gust) {
+    if (!pts.length) { $('chart').innerHTML = '<p>No feasible points.</p>'; return; }
+    const w = 600, h = 260, m = { l: 46, r: 14, t: 14, b: 38 };
+    const yMaxRaw = Math.max(...pts.map(p => p.y));
+    const step = yMaxRaw > 40 ? 10 : yMaxRaw > 16 ? 5 : yMaxRaw > 6 ? 2 : 1;
+    const yMax = Math.ceil(yMaxRaw * 1.1 / step) * step;
+    const X = x => m.l + (x / xMax) * (w - m.l - m.r);
+    const Y = y => h - m.b - (y / yMax) * (h - m.t - m.b);
+    let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Hover time in minutes versus wind speed in mph">`;
+    for (let y = 0; y <= yMax + 1e-9; y += step) {
+      s += `<line x1="${m.l}" x2="${w-m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="#222"/>`;
+      s += `<text x="${m.l-6}" y="${Y(y)+4}" text-anchor="end">${y}</text>`;
+    }
+    const xs = xMax > 30 ? 10 : 5;
+    for (let x = 0; x <= xMax + 1e-9; x += xs) {
+      s += `<line x1="${X(x)}" x2="${X(x)}" y1="${m.t}" y2="${h-m.b}" stroke="#161616"/>`;
+      s += `<text x="${X(x)}" y="${h-m.b+16}" text-anchor="middle">${x}</text>`;
+    }
+    s += `<text x="${(m.l+w-m.r)/2}" y="${h-4}" text-anchor="middle">Wind (mph)</text>`;
+    s += `<text transform="translate(12 ${(m.t+h-m.b)/2}) rotate(-90)" text-anchor="middle">Minutes</text>`;
+    s += `<line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${h-m.b}" stroke="#e10600"/>`;
+    s += `<line x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}" stroke="#e10600"/>`;
+    s += `<polyline fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}"/>`;
+    const mark = (val, color, label) => {
+      if (val > xMax) return '';
+      return `<line x1="${X(val)}" x2="${X(val)}" y1="${m.t}" y2="${h-m.b}" stroke="${color}" stroke-dasharray="4 4" stroke-width="1.5"/>` +
+             `<text x="${X(val)+4}" y="${m.t+10}" fill="${color}" style="fill:${color}">${label}</text>`;
+    };
+    s += mark(wind, '#ffffff', 'wind');
+    if (gust !== wind) s += mark(gust, '#e10600', 'gust');
+    s += '</svg>';
+    $('chart').innerHTML = s;
+  }
+
+  // ---------- wiring ----------
+  $('chem').addEventListener('change', () => {
+    const c = CHEM[$('chem').value];
+    $('vcell').value = c.nom;
+    $('ir').value = c.ir;
+    calc();
+  });
+  $('refSame').addEventListener('change', () => {
+    $('refBox').classList.toggle('hidden', $('refSame').checked);
+    calc();
+  });
+  function syncPsrc() {
+    const est = $('psrc').value === 'est';
+    $('pdraw').disabled = est;
+    $('pmode').disabled = est;
+    if (est) $('pmode').value = 'W';
+  }
+  $('psrc').addEventListener('change', () => { syncPsrc(); calc(); });
+  ['prop', 'pitch', 'blades'].forEach(id => $(id).addEventListener('input', () => {
+    if (num('prop') > 0 && num('pitch') > 0) {
+      const c = propCoeffs(num('prop'), num('pitch'), parseInt($('blades').value, 10));
+      $('ct').value = c.ct; $('cp').value = c.cp;
+    }
+  }));
+  $('preset').addEventListener('click', () => {
+    Object.entries(DEFAULTS).forEach(([k, val]) => { $(k).value = val; });
+    $('refSame').checked = true; $('refBox').classList.add('hidden');
+    $('prewarm').checked = false;
+    syncPsrc();
+    calc();
+  });
+  $('example').addEventListener('click', () => {
+    Object.entries({ cells:4, mah:1500, par:1, chem:'lipo', vcell:3.7, ir:8 }).forEach(([k, val]) => { $(k).value = val; });
+    calc();
+  });
+  syncPsrc();
+  // Weight passed in from the drone form, e.g. ?weight_lb=2.2 (pounds -> grams)
+  const lb = parseFloat(new URLSearchParams(location.search).get('weight_lb'));
+  if (lb > 0) $('auw').value = Math.round(lb * 453.59237);
+  document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calc));
+  calc();
+})();
+</script>
+
+<div id="flash" aria-hidden="true">
+  <img src="../Logo%202%20-%20No%20Background.png" alt="">
+</div>
+<script>
+  (() => {
+    const flash = document.getElementById("flash");
+    document.getElementById("home-btn").addEventListener("click", () => {
+      const go = () => { window.location.href = "../index.html"; };
+      flash.classList.add("on");
+      flash.querySelector("img").addEventListener("animationend", go, { once: true });
+      setTimeout(go, 2000); // backup in case the browser has animations turned off
+    });
+    window.addEventListener("pageshow", () => flash.classList.remove("on"));
+  })();
+</script>
+</body>
+</html>

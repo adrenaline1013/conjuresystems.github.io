@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conjure Systems</title>
+<style>
+  :root{ --bg:#faf9f6; --ink:#000; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Calibri,Carlito,"Segoe UI",sans-serif;font-size:17px;line-height:1.5}
+  main{max-width:900px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:28px}
+
+  .logo{width:min(80vw,420px);height:auto;display:block}
+
+  /* Battery reference card */
+  .card{width:100%;border:2px solid var(--ink);padding:16px;color:var(--ink)}
+  .card h2{margin:0 0 12px;font-size:1.4rem;text-align:center}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{border:1px solid var(--ink);padding:6px 8px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{font-weight:700}
+  .note{margin:10px 0 0;font-size:.9rem}
+  .error{border:2px solid var(--ink);padding:10px;font-weight:700}
+
+  /* Flight Time Calculator button */
+  .btn{background:#000;color:#fff;border:2px solid #000;padding:12px 28px;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
+  .btn:hover,.btn:focus-visible{background:#fff;color:#000}
+
+  /* Logo flash during page change */
+  #flash{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;z-index:10}
+  #flash img{width:min(70vw,500px);height:auto}
+  #flash.on{animation:flash-bg 1.4s ease forwards;pointer-events:auto}
+  #flash.on img{animation:flash-logo 1.4s linear forwards}
+  @keyframes flash-bg{0%{opacity:0}15%{opacity:1}100%{opacity:1}}
+  @keyframes flash-logo{
+    0%{opacity:0} 15%{opacity:1} 30%{opacity:0} 45%{opacity:1}
+    60%{opacity:0} 75%{opacity:1} 100%{opacity:1}
+  }
+  @media (prefers-reduced-motion:reduce){#flash.on,#flash.on img{animation-duration:.4s}}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="Logo%202%20-%20No%20Background.png" alt="Conjure Systems logo">
+
+  <section class="card" aria-labelledby="card-title">
+    <h2 id="card-title">Drone Battery Reference Card</h2>
+    <div id="card-body">Loading batteries.json…</div>
+  </section>
+
+  <button class="btn" id="calc-btn" type="button">Flight Time Calculator</button>
+</main>
+
+<div id="flash" aria-hidden="true">
+  <img src="Logo%202%20-%20No%20Background.png" alt="">
+</div>
+
+<script>
+(() => {
+  // Nominal (average) volts per cell, same as battery-db/report.js
+  const VOLTS_PER_CELL = { lipo: 3.7, lihv: 3.8, liion: 3.6 };
+  const CHEM_NAME = { lipo: 'LiPo', lihv: 'LiHV', liion: 'Li-ion' };
+  const body = document.getElementById('card-body');
+
+  function showError(msg) {
+    body.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'error';
+    p.textContent = msg;
+    body.appendChild(p);
+    console.error(msg);
+  }
+
+  function render(packs) {
+    if (!Array.isArray(packs)) throw new Error('batteries.json should be a list [ ... ] of packs.');
+    const cols = ['Pack', 'Cells', 'Chemistry', 'Capacity (mAh)', 'Voltage (V)', 'Energy (Wh)', 'Weight (g)', 'g per Wh', 'Wh per kg'];
+    const rows = packs.map((p) => {
+      const vCell = VOLTS_PER_CELL[p.chemistry];
+      if (!vCell) throw new Error(`${p.name}: unknown chemistry "${p.chemistry}" (use lipo, lihv or liion)`);
+      const volts = p.nominal_V ?? p.cells * vCell;
+      const wh = volts * (p.capacity_mAh / 1000);
+      return [p.name, `${p.cells}S`, CHEM_NAME[p.chemistry], p.capacity_mAh, volts.toFixed(1),
+              wh.toFixed(1), p.weight_g, (p.weight_g / wh).toFixed(2), (wh / (p.weight_g / 1000)).toFixed(0)];
+    });
+
+    const table = document.createElement('table');
+    const head = table.createTHead().insertRow();
+    cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; head.appendChild(th); });
+    const tb = table.createTBody();
+    rows.forEach((r) => { const tr = tb.insertRow(); r.forEach((v) => { tr.insertCell().textContent = v; }); });
+
+    const wrap = document.createElement('div');
+    wrap.className = 'tablewrap';
+    wrap.appendChild(table);
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = 'Voltage is nominal (datasheet value if listed, otherwise cells × volts per cell). Lower g per Wh = lighter for the energy.';
+    body.replaceChildren(wrap, note);
+  }
+
+  fetch('batteries.json')
+    .then((r) => { if (!r.ok) throw new Error(`Could not load batteries.json (HTTP ${r.status}).`); return r.json(); })
+    .then(render)
+    .catch((err) => {
+      const hint = location.protocol === 'file:'
+        ? ' Browsers block reading files when a page is opened straight from disk. Open it through a web server (GitHub Pages, or "npx serve" locally).'
+        : '';
+      showError(`Battery data error: ${err.message}${hint}`);
+    });
+
+  // Button: flash the logo, then go to the calculator
+  const flash = document.getElementById('flash');
+  document.getElementById('calc-btn').addEventListener('click', () => {
+    const go = () => { window.location.href = 'battery-calc/index.html'; };
+    flash.classList.add('on');
+    flash.querySelector('img').addEventListener('animationend', go, { once: true });
+    setTimeout(go, 2000); // backup in case the browser has animations turned off
+  });
+  // Coming back with the browser Back button: clear the overlay
+  window.addEventListener('pageshow', () => flash.classList.remove('on'));
+})();
+</script>
+</body>
+</html>

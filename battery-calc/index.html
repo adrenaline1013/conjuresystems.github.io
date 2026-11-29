@@ -38,6 +38,12 @@
   .slot button:disabled{opacity:.4;cursor:not-allowed}
   .slot button:disabled:hover{background:#000}
   #presetMsg.err{color:var(--red);font-weight:700}
+  /* Confirmation box (replaces the browser's "<site> says" box) */
+  #askDlg{background:#000;color:#fff;border:2px solid var(--red);border-radius:8px;padding:18px 20px;max-width:min(440px,calc(100vw - 32px))}
+  #askDlg::backdrop{background:rgba(0,0,0,.7)}
+  #askDlg .dlg-title{margin:0 0 10px;font-weight:700}
+  #askDlg .dlg-msg{margin:0 0 16px;color:var(--muted)}
+  #askDlg .dlg-btns{display:flex;justify-content:flex-end;gap:8px;margin:0}
   .resetrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-top:12px;margin-top:2px;border-top:1px solid #222}
   @media (max-width:520px){.slot{grid-template-columns:1fr}}
   .hint{font-size:.75rem;color:var(--dim)}
@@ -410,6 +416,17 @@
     </section>
   </div>
 </main>
+
+<dialog id="askDlg" aria-labelledby="askTitle" aria-describedby="askMsg">
+  <form method="dialog">
+    <p class="dlg-title" id="askTitle">Conjure Systems assistant says</p>
+    <p class="dlg-msg" id="askMsg"></p>
+    <div class="dlg-btns">
+      <button type="submit" value="cancel" id="askCancel">Cancel</button>
+      <button type="submit" value="ok" id="askOk">OK</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="below">
   <section class="card" id="datasources">
@@ -926,9 +943,23 @@
     writeStore();
   }
 
+  // Ask a yes/no question in the page's own box ("Conjure Systems assistant says"), not the browser's.
+  // Resolves true for OK, false for Cancel / Escape.
+  function ask(message) {
+    const dlg = $('askDlg');
+    if (typeof dlg.showModal !== 'function') return Promise.resolve(confirm(message));   // very old browsers
+    return new Promise(resolve => {
+      $('askMsg').textContent = message;
+      dlg.returnValue = 'cancel';
+      dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
+      dlg.showModal();
+      $('askCancel').focus();   // safe default: Enter does not delete anything
+    });
+  }
+
   // Reset every input to the starting value written in the page's HTML (presets are left alone)
-  $('resetAll').addEventListener('click', () => {
-    if (!confirm('Reset every input to its starting value? Saved presets are not changed.')) return;
+  $('resetAll').addEventListener('click', async () => {
+    if (!(await ask('Reset every input to its starting value? Saved presets are not changed.'))) return;
     FORM_FIELDS.forEach(id => {
       const e = $(id);
       if (e.type === 'checkbox') e.checked = e.defaultChecked;
@@ -973,10 +1004,10 @@
       store.presets[i].name = e.target.value;
       writeStore();
     });
-    $(`psave${i}`).addEventListener('click', () => {
+    $(`psave${i}`).addEventListener('click', async () => {
       const name = $(`pname${i}`).value.trim();
       if (!name) { presetMsg(`Type a name for preset ${i + 1} first.`, true, false); $(`pname${i}`).focus(); return; }
-      if (store.presets[i].data && !confirm(`Replace the inputs saved in preset ${i + 1} ("${name}") with the current inputs?`)) return;
+      if (store.presets[i].data && !(await ask(`Replace the inputs saved in preset ${i + 1} ("${name}") with the current inputs?`))) return;
       store.presets[i] = { name, data: getFields(PRESET_FIELDS), saved: Date.now() };
       if (writeStore()) presetMsg(`Saved "${name}" in preset ${i + 1}.`);
       renderSlot(i);
@@ -990,9 +1021,9 @@
       if (problems.length) presetMsg(`Loaded "${p.name}", but some saved values couldn't be used: ${problems.join('; ')}.`, true);
       else if (storageOk) presetMsg(`Loaded "${p.name}".`);
     });
-    $(`pclear${i}`).addEventListener('click', () => {
+    $(`pclear${i}`).addEventListener('click', async () => {
       const p = store.presets[i];
-      if ((p.name || p.data) && !confirm(`Clear preset ${i + 1}${p.name ? ` ("${p.name}")` : ''}? This deletes its name and saved inputs.`)) return;
+      if ((p.name || p.data) && !(await ask(`Clear preset ${i + 1}${p.name ? ` ("${p.name}")` : ''}? This deletes its name and saved inputs.`))) return;
       store.presets[i] = { name: '', data: null, saved: null };
       if (writeStore()) presetMsg(`Preset ${i + 1} cleared. Type a new name and Save to reuse it.`);
       renderSlot(i);

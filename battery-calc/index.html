@@ -886,10 +886,11 @@
     .map(e => e.id).filter(id => id && id !== 'auw');  // auw is calculated
   const PRESET_FIELDS = FORM_FIELDS.filter(id => !ENV_FIELDS.includes(id));
 
-  function presetMsg(text, isError) {
+  // isError: show in red. toConsole: also log it (real failures, not user slips like a missing name).
+  function presetMsg(text, isError, toConsole = isError) {
     $('presetMsg').textContent = text;
     $('presetMsg').classList.toggle('err', !!isError);
-    if (isError) console.error(text);
+    if (toConsole) console.error(text);
   }
 
   let store = { form: null, presets: [] };
@@ -976,7 +977,7 @@
     });
     $(`psave${i}`).addEventListener('click', () => {
       const name = $(`pname${i}`).value.trim();
-      if (!name) { presetMsg(`Type a name for preset ${i + 1} first.`, true); $(`pname${i}`).focus(); return; }
+      if (!name) { presetMsg(`Type a name for preset ${i + 1} first.`, true, false); $(`pname${i}`).focus(); return; }
       if (store.presets[i].data && !confirm(`Replace the inputs saved in preset ${i + 1} ("${name}") with the current inputs?`)) return;
       store.presets[i] = { name, data: getFields(PRESET_FIELDS), saved: Date.now() };
       if (writeStore()) presetMsg(`Saved "${name}" in preset ${i + 1}.`);
@@ -984,7 +985,7 @@
     });
     $(`pload${i}`).addEventListener('click', () => {
       const p = store.presets[i];
-      if (!p.data) { presetMsg(`Preset ${i + 1} is empty.`, true); return; }
+      if (!p.data) { presetMsg(`Preset ${i + 1} is empty.`, true, false); return; }
       const problems = setFields(p.data);
       calc();
       saveForm();

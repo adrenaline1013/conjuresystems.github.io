@@ -369,7 +369,7 @@
       <h2>Wind Table</h2>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Wind</th><th>Tilt</th><th>Power</th><th>Current</th><th>C&#8209;rate</th><th>Time</th></tr></thead>
+          <thead><tr><th>Wind</th><th>Power</th><th>Current</th><th>C&#8209;rate</th><th>Time</th></tr></thead>
           <tbody id="windTable"></tbody>
         </table>
       </div>
@@ -710,9 +710,9 @@
       const name = `${trim(w)} mph${isGust ? ' gusts' : ''}`;
       const over = w > VmaxMph;
       const cls = (w === +wind.toFixed(1) || w === +gust.toFixed(1)) ? ' class="cur"' : '';
-      if (over) return `<tr${cls}><td>${name}</td><td colspan="5" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
-      if (!s.b.feasible) return `<tr${cls}><td>${name}</td><td colspan="5" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
-      return `<tr${cls}><td>${name}</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(minsAt(s))}</td></tr>`;
+      if (over) return `<tr${cls}><td>${name}</td><td colspan="4" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
+      if (!s.b.feasible) return `<tr${cls}><td>${name}</td><td colspan="4" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
+      return `<tr${cls}><td>${name}</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(minsAt(s))}</td></tr>`;
     }).join('');
 
     // --- Chart ---

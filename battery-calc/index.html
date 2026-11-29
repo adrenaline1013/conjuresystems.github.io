@@ -16,6 +16,7 @@
   header .wrap{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
   header h1{margin:0;font-size:1.6rem;letter-spacing:.02em}
   header p{margin:4px 0 0;color:var(--muted)}
+  header p.disclaimer{margin-top:10px;max-width:760px;font-size:.85rem;color:var(--fg);border-left:3px solid var(--red);padding:4px 0 4px 10px}
   main{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
   @media (max-width:880px){main{grid-template-columns:1fr}}
   .col{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -93,6 +94,7 @@
     <div>
       <h1>Battery &amp; Hover Calculator</h1>
       <p>Conjure Systems, LLC</p>
+      <p class="disclaimer" role="note"><b>Disclaimer:</b> This calculator is a project in development, and its estimates may not match real flights. The pilot in command is solely responsible for maintaining control and safe flight of the sUAS platform at all times.</p>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       <button id="home-btn" type="button" data-go="../index.html">Home</button>

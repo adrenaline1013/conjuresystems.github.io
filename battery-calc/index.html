@@ -423,22 +423,33 @@
   }
 
   // ---------- main calc ----------
-  function calc() {
-    const v = {};
-    ['cells','mah','par','vcell','crate','ir','dod','health','pdraw','acc','refAlt','refTemp',
+  const NUM_FIELDS = ['cells','mah','par','vcell','crate','ir','dod','health','pdraw','acc','refAlt','refTemp',
      'wind','gust','temp','alt','auw','rotors','prop','frontal','cd','fp',
-     'kv','pitch','rpmf','meff','ct','cp','rthr','top'].forEach(k => v[k] = num(k));
-    const chem = CHEM[$('chem').value];
-    const pmode = $('pmode').value;
-    const est = $('psrc').value === 'est';
-    const refSame = $('refSame').checked;
-    const prewarm = $('prewarm').checked;
+     'kv','pitch','rpmf','meff','ct','cp','rthr','top'];
+
+  // Read the form into a plain object, so the same math can also run on logged flights.
+  function readInputs() {
+    const v = {};
+    NUM_FIELDS.forEach(k => v[k] = num(k));
+    return { v, chem: $('chem').value, pmode: $('pmode').value, est: $('psrc').value === 'est',
+             refSame: $('refSame').checked, prewarm: $('prewarm').checked };
+  }
+
+  // render = true: update the page (normal use).
+  // render = false: change nothing on the page, just return the key numbers.
+  function calc(inp = readInputs(), render = true) {
+    const v = inp.v;
+    const chem = CHEM[inp.chem];
+    const pmode = inp.pmode;
+    const est = inp.est;
+    const refSame = inp.refSame;
+    const prewarm = inp.prewarm;
 
     const required = ['cells','mah','par','vcell','auw','rotors','prop','frontal','cd','kv','ct','cp','rpmf','meff'];
     if (!est) required.push('pdraw');
     if (required.some(k => !(v[k] > 0)) || !Number.isFinite(v.temp) || !Number.isFinite(v.alt)) {
-      $('formula').textContent = 'Enter positive values in every required field.';
-      return;
+      if (render) $('formula').textContent = 'Enter positive values in every required field.';
+      return null;
     }
     const acc = v.acc > 0 ? v.acc : 0;
     const wind = v.wind > 0 ? v.wind : 0;
@@ -513,7 +524,7 @@
 
     // --- Calibrate efficiency from calm hover draw (estimated or measured) ---
     let Pentered;
-    if (est) { Pentered = PestRef; $('pdraw').value = Math.round(PestRef); }
+    if (est) { Pentered = PestRef; if (render) $('pdraw').value = Math.round(PestRef); }
     else Pentered = pmode === 'A' ? v.pdraw * Vnom : v.pdraw;
     const ref = rotorState(0, rhoRef, ac);
     const PmechRef = ref.Pi / (1 - fp);
@@ -537,6 +548,9 @@
     const tiltMax = tiltMaxRad * 180 / Math.PI;
 
     const calm = at(0), sw = at(wind), gw = at(gust);
+    const race = batt(raceP);
+
+    if (!render) return { Vnom, Ah, WhUse, calm, race, raceP, raceThr, hovThrottle, twr, Tmax, nHov };
 
     // --- Headline ---
     $('whNom').textContent = `${f(WhNom)} Wh`;
@@ -554,7 +568,6 @@
     setT('tGust', gw, gust > VmaxMph);
     $('windLbl').textContent = `${trim(wind)} mph`;
     $('gustLbl').textContent = `${trim(gust)} mph`;
-    const race = batt(raceP);
     $('raceLbl').textContent = `${Math.round(raceThr * 100)}%`;
     if (race.feasible) {
       $('tRace').textContent = fmtTime(race.min);
@@ -741,7 +754,7 @@
   // Weight passed in from the drone form, e.g. ?weight_lb=2.2 (pounds -> grams)
   const lb = parseFloat(new URLSearchParams(location.search).get('weight_lb'));
   if (lb > 0) $('auw').value = Math.round(lb * 453.59237);
-  document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calc));
+  document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', () => calc()));
   calc();
 })();
 </script>

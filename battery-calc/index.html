@@ -71,15 +71,9 @@
   code{font-family:ui-monospace,Consolas,monospace;color:#fff}
   .hidden{display:none}
 
-  /* Real flight log check */
+  /* Data sources note */
   .below{max-width:1200px;margin:0 auto;padding:0 16px 16px}
-  .source{margin:-6px 0 10px;font-size:.85rem;color:var(--muted)}
-  table.fl td,table.fl th{text-align:right}
-  table.fl td:nth-child(-n+6),table.fl th:nth-child(-n+6){text-align:left}
-  table.fl td.na{color:var(--dim)}
-  table.fl td.flag{color:var(--warn)}
-  #flSummary ul{margin:0 0 12px;padding-left:20px}
-  #flSummary li{margin-bottom:6px}
+  .source{margin:0;text-align:center}
 
   /* Home button: white/black, red/white on hover */
   button#home-btn{background:#fff;color:#000;border-color:#fff;font-weight:700;transition:background .2s,color .2s,border-color .2s}
@@ -192,7 +186,7 @@
         </label>
         <label>Average throttle when racing (%)
           <input id="rthr" type="number" min="1" max="100" step="1" value="65">
-          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Your flight log averaged 24–29% on 4S and 45–61% on 6S heavy lift. Without a measured hover throttle (section 4), this is "% of max RPM", which isn't the same as your OSD throttle (see Real Flight Log Check). Enter your hover throttle to put both on the same scale.</span>
+          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Your flight log averaged 24–29% on 4S and 45–61% on 6S heavy lift. Without a measured hover throttle (section 4), this is "% of max RPM", which isn't the same as your OSD throttle. Enter your hover throttle to put both on the same scale.</span>
         </label>
       </div>
       <label class="check"><input id="refSame" type="checkbox" checked> The draw was measured at the same altitude and temperature as the flight</label>
@@ -227,7 +221,7 @@
 
     <fieldset>
       <legend>4 · Motors &amp; Props</legend>
-      <p class="hint" style="margin:0 0 12px">From <b>Motor Specs.png</b>: DYS X2812 900KV (set of 4), rated for 6S LiPo, recommended prop CF 9×4.7, M3×19 mount, 4 mm shaft. This aircraft is a <b>7" racing-style FPV quad</b>, so the props are limited to 7". The motors run with less load than their 9" rating, which means lower current and cooler running but less thrust. The listing has no thrust table, so thrust and power are estimated from the prop coefficients below. <b>Flight log check:</b> on 6/28 and 6/29/26 these motors carried about 3 kg on 6S 4000 mAh with 7" props for 6:43–8:27. The estimate here says that's barely hoverable, so real thrust is higher than estimated. Average current came out 8–24% high compared with the log.</p>
+      <p class="hint" style="margin:0 0 12px">From <b>Motor Specs.png</b>: DYS X2812 900KV (set of 4), rated for 6S LiPo, recommended prop CF 9×4.7, M3×19 mount, 4 mm shaft. This aircraft is a <b>7" racing-style FPV quad</b>, so the props are limited to 7". The motors run with less load than their 9" rating, which means lower current and cooler running but less thrust. The listing has no thrust table, so thrust and power are estimated from the prop coefficients below. <b>Flight log:</b> on 6/28 and 6/29/26 these motors carried about 3 kg on 6S 4000 mAh with 7" props for 6:43–8:27. The estimate here says that's barely hoverable, so real thrust is higher than estimated. Average current came out 8–24% high compared with the log.</p>
       <div class="grid">
         <label>Motor KV (RPM per volt)
           <input id="kv" type="number" min="1" step="10" value="900">
@@ -394,23 +388,11 @@
 </main>
 
 <div class="below">
-  <section class="card" id="flightlog">
-    <h2>Real Flight Log Check</h2>
-    <p class="source">Contact Conjure Systems for more information on data sources.</p>
-    <p class="hint" style="margin:0 0 12px">Each logged flight is run through this calculator's own model, using that flight's pack, motors, props, weight, temperature, wind, and average throttle. The model settings stay at the page defaults (80% motor + ESC efficiency, 82% loaded RPM, sea level). Logged average current = consumed mAh ÷ flight time. Flights without a logged throttle are compared at the calculator's hover throttle. Your inputs above are not changed.</p>
-    <div id="flSummary"><p>Loading flight-log.json…</p></div>
-    <div class="tablewrap">
-      <table class="fl">
-        <thead><tr><th>#</th><th>Date</th><th>Drone</th><th>Pack</th><th>Motors</th><th>Props</th><th>Weight</th><th>Used</th><th>Time</th><th>Logged avg</th><th>Calculator</th><th>Calc vs log</th><th>Throttle log / calc hover</th><th>Temp</th><th>Wind</th><th>Checks</th></tr></thead>
-        <tbody id="flTable"></tbody>
-      </table>
-    </div>
-    <h2 style="margin-top:16px">Data checks</h2>
-    <ul class="warn" id="flIssues"></ul>
+  <section class="card" id="datasources">
+    <p class="source">Contact Conjure Systems for more information on data sources</p>
   </section>
 </div>
 
-<script src="flight-checks.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1016,112 +998,6 @@
   document.querySelectorAll('main input:not(.pname), main select').forEach(el =>
     el.addEventListener('input', () => { calc(); saveForm(); }));
   calc();
-
-  // ---------- real flight log check ----------
-  // Build calculator inputs for a logged flight: page defaults + that flight's setup.
-  function flightInputs(fl) {
-    const pc = propCoeffs(fl.prop_in, fl.pitch_in, fl.blades);
-    const v = { ...DEFAULTS, cells: fl.cells, mah: fl.capacity_mAh, par: 1, kv: fl.kv, rotors: 4,
-      prop: fl.prop_in, pitch: fl.pitch_in, ct: pc.ct, cp: pc.cp, auw: fl.flight_weight_g,
-      battw: fl.battery_weight_g, dronew: fl.drone_weight_g, payload: 0, hovthr: NaN,
-      temp: fl.temp_F, alt: 0, wind: fl.wind_mph, gust: fl.wind_mph,
-      rthr: fl.throttle_pct ?? 1 };   // no logged throttle -> calculator uses hover throttle
-    return { v, chem: 'lipo', pmode: 'W', est: true, refSame: true, prewarm: false, plmode: 'whole' };
-  }
-
-  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  const pctTxt = p => `${p > 0 ? '+' : ''}${p.toFixed(0)}%`;
-
-  function showFlightLog({ flights }) {
-    if (!Array.isArray(flights)) throw new Error('flight-log.json has no "flights" list.');
-    const rows = flights.map((fl, i) => {
-      const n = i + 1;
-      const checks = checkFlight(fl);
-      const comparable = fl.consumed_mAh != null && fl.pitch_in != null;
-      const loggedA = comparable ? (fl.consumed_mAh / 1000) / (fl.duration_s / 3600) : NaN;
-      const r = comparable ? calc(flightInputs(fl), false) : null;
-      if (comparable && !r) throw new Error(`Flight #${n}: the calculator rejected its inputs.`);
-      const calcA = r && r.race.feasible ? r.race.I : NaN;
-      return { n, fl, checks, comparable, loggedA, calcA, diff: (calcA / loggedA - 1) * 100, r };
-    });
-
-    // Table
-    const tb = $('flTable');
-    tb.replaceChildren();
-    rows.forEach(({ n, fl, checks, comparable, loggedA, calcA, diff, r }) => {
-      const tr = tb.insertRow();
-      const issues = checks.math.length + checks.data.length;
-      const cells = [
-        [n], [fl.date ?? '?'], [fl.drone.replace('Conjure ', '')], [`${fl.cells}S ${fl.capacity_mAh}`],
-        [`${fl.motors} ${fl.kv}KV`], [`${fl.prop_in}×${fl.pitch_in ?? '?'} ${fl.blades}-blade`],
-        [`${trim(fl.flight_weight_g)} g`], [fl.consumed_mAh != null ? `${fl.consumed_mAh} mAh` : '—', fl.consumed_mAh == null ? 'na' : ''],
-        [fmtTime(fl.duration_s / 60)],
-        [comparable ? `${f(loggedA, 1)} A` : '—', comparable ? '' : 'na'],
-        [comparable ? (Number.isFinite(calcA) ? `${f(calcA, 1)} A` : 'pack can’t supply') : 'not compared', comparable ? '' : 'na'],
-        [comparable && Number.isFinite(diff) ? pctTxt(diff) : '—', comparable ? '' : 'na'],
-        [`${fl.throttle_pct != null ? fl.throttle_pct + '%' : '—'} / ${r ? f(r.hovThrottle * 100, 0) + '%' : '—'}`],
-        [`${fl.temp_F} °F`], [`${fl.wind_mph} mph`],
-        [issues ? `⚠ ${issues}` : 'OK', issues ? 'flag' : ''],
-      ];
-      cells.forEach(([t, cls]) => { const td = tr.insertCell(); td.textContent = t; if (cls) td.className = cls; });
-    });
-
-    // Data checks list
-    const list = $('flIssues');
-    list.replaceChildren();
-    rows.forEach(({ n, fl, checks }) => {
-      checks.math.forEach(m => list.appendChild(el('li', `#${n} ${fl.date ?? '(no date)'} ${fl.drone}: math error. ${m}`, 'bad')));
-      checks.data.forEach(d => list.appendChild(el('li', `#${n} ${fl.date ?? '(no date)'} ${fl.drone}: ${d}`, checkFlight.sensorHigh(fl) ? 'bad' : '')));
-    });
-    const mathCount = rows.reduce((s, x) => s + x.checks.math.length, 0);
-    list.prepend(el('li', mathCount
-      ? `${mathCount} calculation(s) in the sheet don't match its raw numbers. See below.`
-      : `All ${rows.length} rows: the sheet's flight weight, consumed %, mAh/min and mAh/min/g match its raw numbers.`, mathCount ? 'bad' : 'good'));
-
-    // Summary of what the real flights say about the calculator
-    const cmp = rows.filter(x => x.comparable && Number.isFinite(x.diff));
-    const clean = cmp.filter(x => !checkFlight.unreliableTime(x.fl) && !checkFlight.sensorHigh(x.fl));
-    const high = cmp.filter(x => checkFlight.sensorHigh(x.fl));
-    const range = xs => {
-      const d = xs.map(x => x.diff);
-      return `${pctTxt(Math.min(...d))} to ${pctTxt(Math.max(...d))} (average ${pctTxt(d.reduce((a, b) => a + b, 0) / d.length)})`;
-    };
-    const thr = cmp.filter(x => x.fl.throttle_pct != null);
-    const below = thr.filter(x => x.fl.throttle_pct / 100 < x.r.hovThrottle);
-    const x2812 = cmp.filter(x => /X2812/.test(x.fl.motors));
-    const items = [];
-    const OUTLIER = 30;   // % miss treated as "doesn't fit", listed by name instead of hidden in a range
-    const typical = clean.filter(x => Math.abs(x.diff) <= OUTLIER);
-    const outliers = clean.filter(x => Math.abs(x.diff) > OUTLIER);
-    if (typical.length) items.push(`Average current: on ${typical.length} of the ${clean.length} flights with good timing and believable mAh, the calculator is ${range(typical)} compared with the log. A plus sign means it predicts more current than you used, so its flight times come out shorter than real, which is the safe direction. A minus sign means it predicts longer flights than you'll get.`);
-    outliers.forEach(x => {
-      const wPerKg = (x.fl.consumed_mAh / 1000 / (x.fl.duration_s / 3600)) * x.fl.cells * 3.7 / (x.fl.flight_weight_g / 1000);
-      items.push(`Doesn't fit: flight #${x.n} (${x.fl.date}, ${trim(x.fl.flight_weight_g)} g, "${x.fl.notes}") is ${pctTxt(x.diff)}: the calculator predicts ${f(x.calcA, 1)} A, but the log shows ${f(x.loggedA, 1)} A. The log works out to about ${f(wPerKg, 0)} W per kg, which is about what the light builds use. A heavier quad should need noticeably more power per kg. If the payload emptied or dropped during the flight, the average weight was lower than logged. Otherwise the calculator over-estimates heavy loads on 4S.`);
-    });
-    if (high.length) items.push(`On the ${high.length} 6S heavy-lift flights the calculator is ${range(high)}. These logs show more mAh used than the pack holds, so the real current was probably lower than logged and the calculator is likely further on the high side than this shows.`);
-    if (thr.length) items.push(`Throttle: on ${below.length} of ${thr.length} flights with a logged throttle, the logged average was below the throttle the calculator says is needed to hover. Your logged throttle doesn't map to the calculator's "% of max RPM", so for these flights the racing estimate uses hover throttle instead. Treat the racing-throttle input as a rough guide, not a match for your OSD or blackbox number.`);
-    if (x2812.length) {
-      const twr = x2812.map(x => f(x.r.twr, 1));
-      const times = x2812.map(x => fmtTime(x.fl.duration_s / 60));
-      items.push(`X2812 900KV: at about 3 kg the calculator gives a thrust-to-weight ratio of only ${twr.join(' and ')}:1, which would barely hover. The real flights lasted ${times.join(' and ')} at ${x2812.map(x => x.fl.throttle_pct + '%').join(' and ')} average throttle, so these motors make more thrust on 7" props than the estimate assumes. The TWR, max-wind and hover-throttle numbers are pessimistic for this motor.`);
-    }
-    const s = $('flSummary');
-    s.replaceChildren();
-    const ul = el('ul');
-    items.forEach(t => ul.appendChild(el('li', t)));
-    s.appendChild(ul);
-  }
-
-  fetch('flight-log.json')
-    .then(r => { if (!r.ok) throw new Error(`Could not load flight-log.json (HTTP ${r.status}).`); return r.json(); })
-    .then(showFlightLog)
-    .catch(err => {
-      const hint = location.protocol === 'file:'
-        ? ' Browsers block reading files when a page is opened straight from disk. Open it through a web server (GitHub Pages, or "npx serve" locally).'
-        : '';
-      $('flSummary').replaceChildren(el('p', `Flight log error: ${err.message}${hint}`, 'formula'));
-      console.error(err);
-    });
 })();
 </script>
 </body>

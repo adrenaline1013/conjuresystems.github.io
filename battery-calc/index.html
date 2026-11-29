@@ -27,6 +27,17 @@
   input,select{background:#000;color:var(--fg);border:1px solid var(--red);border-radius:5px;padding:8px 10px;font:inherit;font-size:1rem;width:100%}
   input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
   input:disabled,select:disabled{opacity:.6;cursor:not-allowed}
+  input[readonly]{border-style:dashed;color:var(--muted)}
+
+  /* Presets */
+  .slot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:end;padding:10px 0;border-top:1px solid #222}
+  .slot:first-child{border-top:0;padding-top:0}
+  .slot .btns{display:flex;gap:6px}
+  .slot .info{grid-column:1/-1;font-size:.75rem;color:var(--dim)}
+  .slot button:disabled{opacity:.4;cursor:not-allowed}
+  .slot button:disabled:hover{background:#000}
+  #presetMsg.err{color:var(--red);font-weight:700}
+  @media (max-width:520px){.slot{grid-template-columns:1fr}}
   .hint{font-size:.75rem;color:var(--dim)}
   .check{flex-direction:row;align-items:center;gap:8px;color:var(--fg);margin-top:12px}
   .check input{width:auto;accent-color:var(--red)}
@@ -99,6 +110,13 @@
 <main>
   <!-- ========== INPUTS ========== -->
   <div class="col">
+    <fieldset id="presets">
+      <legend>My Drone Presets</legend>
+      <p class="hint" style="margin:0 0 12px">Save up to 3 of your builds in this browser. A preset keeps the battery, power draw, motors &amp; props, and airframe inputs. It doesn't keep the weather. Your current inputs are also kept automatically, so they're still here if you leave the page and come back.</p>
+      <div id="presetSlots"></div>
+      <p id="presetMsg" class="hint" role="status" aria-live="polite" style="margin:10px 0 0"></p>
+    </fieldset>
+
     <fieldset>
       <legend>1 · Battery Pack</legend>
       <div class="grid">
@@ -108,7 +126,7 @@
         </label>
         <label>Capacity per cell (mAh)
           <input id="mah" type="number" min="1" step="50" value="1800">
-          <span class="hint">7" racing-style packs are usually 6S 1300–2200 mAh. Your flight log: 4S 2200 mAh (239 g) and 6S 4000 mAh (604 g).</span>
+          <span class="hint">7" racing-style packs are usually 6S 1300–2200 mAh. Your flight log: 4S 2200 mAh and 6S 4000 mAh.</span>
         </label>
         <label>Parallel groups (P)
           <input id="par" type="number" min="1" step="1" value="1">
@@ -141,6 +159,10 @@
           <input id="health" type="number" min="1" max="100" step="1" value="100">
           <span class="hint">Capacity left compared with new.</span>
         </label>
+        <label>Battery weight (g)
+          <input id="battw" type="number" min="0" step="1" value="280">
+          <span class="hint">Weigh the pack on its own. Your flight log: 4S 2200 mAh = 239 g, 6S 4000 mAh = 604 g.</span>
+        </label>
       </div>
       <label class="check"><input id="prewarm" type="checkbox"> Pack is pre-warmed to ~77 °F (otherwise uses the outside temperature)</label>
     </fieldset>
@@ -170,7 +192,7 @@
         </label>
         <label>Average throttle when racing (%)
           <input id="rthr" type="number" min="1" max="100" step="1" value="65">
-          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Your flight log averaged 24–29% on 4S and 45–61% on 6S heavy lift, but that throttle isn't the same as this "% of max RPM" (see Real Flight Log Check).</span>
+          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Your flight log averaged 24–29% on 4S and 45–61% on 6S heavy lift. Without a measured hover throttle (section 4), this is "% of max RPM", which isn't the same as your OSD throttle (see Real Flight Log Check). Enter your hover throttle to put both on the same scale.</span>
         </label>
       </div>
       <label class="check"><input id="refSame" type="checkbox" checked> The draw was measured at the same altitude and temperature as the flight</label>
@@ -234,6 +256,10 @@
         <label>Motor + ESC efficiency (%)
           <input id="meff" type="number" min="1" max="100" step="1" value="80">
         </label>
+        <label>Measured hover throttle (%), optional
+          <input id="hovthr" type="number" min="1" max="99" step="1" placeholder="Blank = estimate it">
+          <span class="hint">From your OSD or blackbox during a steady hover at this weight. Calibrates the thrust so the model hovers at your real throttle, and puts racing throttle on the same scale. The estimated hover power doesn't change.</span>
+        </label>
         <label>Prop thrust coefficient (Ct)
           <input id="ct" type="number" min="0.001" step="0.001" value="0.118">
           <span class="hint">Fills in automatically from diameter and pitch. Overwrite it with test data if you have some.</span>
@@ -248,9 +274,28 @@
     <fieldset>
       <legend>5 · Airframe</legend>
       <div class="grid">
-        <label>All-up weight with battery (g)
-          <input id="auw" type="number" min="1" step="10" value="1000">
-          <span class="hint">7" racing-style on 6S is about 850–1100 g. Weigh yours with the pack fitted. Your flight log: 703–794 g for 7" on 4S, 2.9–3.0 kg for 6S heavy lift.</span>
+        <label>Drone weight without battery (g)
+          <input id="dronew" type="number" min="1" step="1" value="720">
+          <span class="hint">Your flight log: 7" builds 464–555 g, heavy-lift White 2.3–2.4 kg (with payload rig).</span>
+        </label>
+        <label>Payload (g)
+          <input id="payload" type="number" min="0" step="10" value="0">
+          <span class="hint">Anything carried that isn't part of the drone, e.g. a full DIAT.</span>
+        </label>
+        <label>Payload during the flight
+          <select id="plmode">
+            <option value="whole">Carried the whole flight</option>
+            <option value="drop">Dropped all at once</option>
+            <option value="steady">Emptied steadily (spreader)</option>
+          </select>
+        </label>
+        <label id="plBox" class="hidden">Released by (% of flight time)
+          <input id="plpct" type="number" min="1" max="99" step="1" value="50">
+          <span class="hint">Dropped: the moment it's released. Emptied: when it's empty, starting from takeoff.</span>
+        </label>
+        <label>All-up weight (g)
+          <input id="auw" type="number" readonly tabindex="-1" value="1000">
+          <span class="hint">Drone + battery + payload, calculated. 7" racing-style on 6S is about 850–1100 g. Your flight log: 703–794 g for 7" on 4S, 2.9–3.0 kg for 6S heavy lift.</span>
         </label>
         <label>Frontal area (cm²)
           <input id="frontal" type="number" min="1" step="5" value="180">
@@ -336,6 +381,9 @@
           <li><b>Battery sag:</b> current comes from <code>I = (V − √(V² − 4RP)) ÷ 2R</code>. The I²R heat in the pack counts against flight time.</li>
           <li><b>Motors &amp; props:</b> loaded RPM = KV × pack volts × loaded-RPM %. Static thrust is <code>T = Ct·ρ·n²·D⁴</code> and shaft power is <code>P = Cp·ρ·n³·D⁵</code>, where n is revolutions per second. The hover estimate finds the RPM where the motors together lift the all-up weight, then divides shaft power by motor + ESC efficiency. Ct ≈ 0.125·√(pitch/dia) and Cp ≈ 0.077·(pitch/dia) are typical two-blade values. Real thrust-stand data is better.</li>
           <li><b>Racing estimate:</b> throttle is treated as a fraction of max RPM, and prop power scales with RPM³. So 65% throttle uses about 27% of full-throttle power. This assumes still air. Fast forward flight unloads the props slightly, so real racing times can run a little longer. Long full-throttle straights make them shorter.</li>
+          <li><b>Weight:</b> all-up weight = drone + battery + payload.</li>
+          <li><b>Payload dropped or emptied:</b> the model is run again at the lighter weight (and halfway, for a steady spreader) with the same efficiency. Flight time = usable Wh ÷ the time-averaged power from the cells. For a drop at fraction x of the flight, that's <code>x·P<sub>loaded</sub> + (1−x)·P<sub>empty</sub></code>. For a steady spreader, the emptying part is averaged with Simpson's rule. Current, C-rate, TWR and max wind stay at takeoff weight, the worst case.</li>
+          <li><b>Measured hover throttle:</b> the thrust coefficient is scaled by <code>k = (estimated hover throttle ÷ measured)²</code> so the model hovers at your throttle. The power coefficient is scaled by <code>k<sup>1.5</sup></code> so hover power doesn't change. Max thrust, TWR, max wind and racing power follow from the calibrated props. This assumes throttle % is proportional to motor RPM, and a warning appears if the result is physically unlikely.</li>
           <li><b>Max wind:</b> the speed where full thrust tilted into the wind only just balances drag. At that point you have zero control margin.</li>
         </ol>
         <p><b>Why light wind can <i>increase</i> hover time:</b> moving air passing through the rotors means they work less hard to make lift. This is called <i>translational lift</i>. As wind rises, drag grows with the cube of speed and takes over. Gusty, turbulent air costs extra because the motors keep correcting. The gust column gives you a conservative figure.</p>
@@ -379,8 +427,8 @@
   // Preset: 7" racing-style FPV quad, DYS X2812 900KV x4 (Motor Specs.png), 6S LiPo, 7x4 tri-blade
   const DEFAULTS = { cells:6, mah:1800, par:1, chem:'lipo', vcell:3.7, crate:100, ir:8, dod:80, health:100,
     psrc:'est', pdraw:150, pmode:'W', acc:0, rthr:65, refAlt:0, refTemp:59, wind:10, gust:18, temp:59, alt:0,
-    kv:900, rotors:4, prop:7, pitch:4, blades:'3', rpmf:82, meff:80, ct:0.118, cp:0.064,
-    auw:1000, frontal:180, top:500, cd:1, fp:25 };
+    kv:900, rotors:4, prop:7, pitch:4, blades:'3', rpmf:82, meff:80, ct:0.118, cp:0.064, hovthr:'',
+    battw:280, dronew:720, payload:0, plmode:'whole', plpct:50, frontal:180, top:500, cd:1, fp:25 };
 
   // Typical static coefficients from pitch/diameter ratio. 2-blade base (9x4.7 → Ct≈0.090, Cp≈0.040);
   // tri-blade ≈ +25% thrust coefficient, +45% power coefficient at the same D/P.
@@ -452,15 +500,18 @@
 
   // ---------- main calc ----------
   const NUM_FIELDS = ['cells','mah','par','vcell','crate','ir','dod','health','pdraw','acc','refAlt','refTemp',
-     'wind','gust','temp','alt','auw','rotors','prop','frontal','cd','fp',
+     'wind','gust','temp','alt','dronew','battw','payload','plpct','hovthr','rotors','prop','frontal','cd','fp',
      'kv','pitch','rpmf','meff','ct','cp','rthr','top'];
 
   // Read the form into a plain object, so the same math can also run on logged flights.
   function readInputs() {
     const v = {};
     NUM_FIELDS.forEach(k => v[k] = num(k));
+    // All-up weight = drone + battery + payload (blank battery/payload count as 0)
+    v.auw = v.dronew + (v.battw > 0 ? v.battw : 0) + (v.payload > 0 ? v.payload : 0);
+    $('auw').value = Number.isFinite(v.auw) ? trim(v.auw) : '';
     return { v, chem: $('chem').value, pmode: $('pmode').value, est: $('psrc').value === 'est',
-             refSame: $('refSame').checked, prewarm: $('prewarm').checked };
+             refSame: $('refSame').checked, prewarm: $('prewarm').checked, plmode: $('plmode').value };
   }
 
   // render = true: update the page (normal use).
@@ -472,13 +523,20 @@
     const est = inp.est;
     const refSame = inp.refSame;
     const prewarm = inp.prewarm;
+    const plmode = inp.plmode || 'whole';
 
+    const fail = msg => { if (render) $('formula').textContent = msg; return null; };
     const required = ['cells','mah','par','vcell','auw','rotors','prop','frontal','cd','kv','ct','cp','rpmf','meff'];
     if (!est) required.push('pdraw');
-    if (required.some(k => !(v[k] > 0)) || !Number.isFinite(v.temp) || !Number.isFinite(v.alt)) {
-      if (render) $('formula').textContent = 'Enter positive values in every required field.';
-      return null;
-    }
+    if (required.some(k => !(v[k] > 0)) || !Number.isFinite(v.temp) || !Number.isFinite(v.alt))
+      return fail('Enter positive values in every required field.');
+    if (v.battw < 0 || v.payload < 0) return fail("Battery and payload weights can't be negative.");
+    const payload = v.payload > 0 ? v.payload : 0;
+    const blendOn = payload > 0 && plmode !== 'whole';
+    const plFrac = v.plpct / 100;
+    if (blendOn && !(plFrac > 0 && plFrac < 1)) return fail('Enter when the payload is released: between 1 and 99% of the flight.');
+    const hovMeas = v.hovthr > 0 ? v.hovthr / 100 : null;
+    if (hovMeas !== null && hovMeas >= 1) return fail('Measured hover throttle must be below 100%.');
     const acc = v.acc > 0 ? v.acc : 0;
     const wind = v.wind > 0 ? v.wind : 0;
     const gust = Math.max(v.gust > 0 ? v.gust : 0, wind);
@@ -520,11 +578,17 @@
     const Dm = v.prop * 0.0254;
     const meff = Math.min(v.meff, 100) / 100;
     const rpmf = Math.min(v.rpmf, 100) / 100;
-    const thrustAt = (n, r) => v.ct * r * n * n * Math.pow(Dm, 4);      // N per motor
-    const shaftAt  = (n, r) => v.cp * r * n * n * n * Math.pow(Dm, 5);  // W per motor
     const rpmNoLoad = v.kv * Vnom;
     const rpmFull = v.kv * S * 4.2;
     const nMaxNom = rpmNoLoad * rpmf / 60;                              // rev/s, loaded, no sag
+    const Thov = ac.W / nMot;
+    // Measured hover throttle: scale Ct by k so the model hovers at that throttle, and Cp by k^1.5
+    // so hover power is unchanged (P ∝ Cp/Ct^1.5 at a fixed thrust). k = 1 when not entered.
+    const hovRaw = Math.sqrt(Thov / (v.ct * rho * Math.pow(Dm, 4))) / nMaxNom;
+    const kCal = inp.kFixed ?? (hovMeas ? Math.pow(hovRaw / hovMeas, 2) : 1);
+    const ctUse = v.ct * kCal, cpUse = v.cp * Math.pow(kCal, 1.5);
+    const thrustAt = (n, r) => ctUse * r * n * n * Math.pow(Dm, 4);     // N per motor
+    const shaftAt  = (n, r) => cpUse * r * n * n * n * Math.pow(Dm, 5); // W per motor
     // Full throttle: solve RPM / current / voltage sag together (sag slows the motors)
     let Vl = Vnom, Ifull = 0;
     for (let i = 0; i < 100; i++) {
@@ -539,8 +603,7 @@
     const twr = Tmax / ac.W;
     const PmaxElec = nMot * shaftAt(nMax, rho) / meff;
     const full = { I: Ifull, C: Ifull / Ah, V: Vl };
-    const Thov = ac.W / nMot;
-    const nHovAt = r => Math.sqrt(Thov / (v.ct * r * Math.pow(Dm, 4)));
+    const nHovAt = r => Math.sqrt(Thov / (ctUse * r * Math.pow(Dm, 4)));
     const nHov = nHovAt(rho);
     const PestRef = nMot * shaftAt(nHovAt(rhoRef), rhoRef) / meff;
     const hovThrottle = nHov / nMaxNom;
@@ -557,7 +620,7 @@
     const ref = rotorState(0, rhoRef, ac);
     const PmechRef = ref.Pi / (1 - fp);
     const P0ref = fp * PmechRef;
-    const eta = PmechRef / Pentered;
+    const eta = inp.etaFixed ?? PmechRef / Pentered;
 
     function at(mph) {
       const V = mph * MPH;
@@ -578,7 +641,30 @@
     const calm = at(0), sw = at(wind), gw = at(gust);
     const race = batt(raceP);
 
-    if (!render) return { Vnom, Ah, WhUse, calm, race, raceP, raceThr, hovThrottle, twr, Tmax, nHov };
+    // --- Payload dropped or emptied during the flight ---
+    // Run the same model at the lighter weight(s) with the same efficiency and thrust calibration,
+    // then share the battery: time = usable Wh ÷ time-averaged power drawn from the cells.
+    let lighter = null, middle = null;
+    if (blendOn) {
+      const sub = share => calc({ ...inp, plmode: 'whole', etaFixed: eta, kFixed: kCal,
+        v: { ...v, auw: v.auw - payload * share, payload: 0 } }, false);
+      lighter = sub(1);
+      if (plmode === 'steady') middle = sub(0.5);
+      if (!lighter || (plmode === 'steady' && !middle)) throw new Error('Payload calculation failed for the lighter weight.');
+    }
+    const blendPb = (full, light, mid) => plmode === 'drop'
+      ? plFrac * full + (1 - plFrac) * light                            // heavy until the drop, then light
+      : plFrac * (full + 4 * mid + light) / 6 + (1 - plFrac) * light;   // weight falls linearly (Simpson's rule), then light
+    const minsOf = (bFull, bLight, bMid) => {
+      if (!bFull.feasible) return NaN;
+      if (!lighter) return bFull.min;
+      if (!bLight.feasible || (bMid && !bMid.feasible)) return NaN;
+      return WhUse / blendPb(bFull.Pb, bLight.Pb, bMid && bMid.Pb) * 60;
+    };
+    const minsAt = s => minsOf(s.b, lighter && lighter.at(s.mph).b, middle && middle.at(s.mph).b);
+    const raceMin = minsOf(race, lighter && lighter.race, middle && middle.race);
+
+    if (!render) return { Vnom, Ah, WhUse, calm, race, raceP, raceThr, hovThrottle, twr, Tmax, nHov, at, kCal, ctUse };
 
     // --- Headline ---
     $('whNom').textContent = `${f(WhNom)} Wh`;
@@ -588,8 +674,8 @@
     const setT = (id, s, over) => {
       if (over) { $(id).textContent = 'N/A'; $(id + 'Sub').textContent = 'Above max holdable wind'; return; }
       if (!s.b.feasible) { $(id).textContent = 'N/A'; $(id + 'Sub').textContent = 'Pack cannot supply this power'; return; }
-      $(id).textContent = fmtTime(s.b.min);
-      $(id + 'Sub').textContent = `${f(s.b.min,1)} min · ${f(s.elec,0)} W · ${f(s.b.I,1)} A`;
+      $(id).textContent = fmtTime(minsAt(s));
+      $(id + 'Sub').textContent = `${f(minsAt(s),1)} min · ${f(s.elec,0)} W · ${f(s.b.I,1)} A`;
     };
     setT('tCalm', calm, false);
     setT('tWind', sw, wind > VmaxMph);
@@ -598,8 +684,8 @@
     $('gustLbl').textContent = `${trim(gust)} mph`;
     $('raceLbl').textContent = `${Math.round(raceThr * 100)}%`;
     if (race.feasible) {
-      $('tRace').textContent = fmtTime(race.min);
-      $('tRaceSub').textContent = `${f(race.min,1)} min · ${f(raceP,0)} W avg · ${f(race.I,1)} A`;
+      $('tRace').textContent = fmtTime(raceMin);
+      $('tRaceSub').textContent = `${f(raceMin,1)} min · ${f(raceP,0)} W avg · ${f(race.I,1)} A`;
     } else { $('tRace').textContent = 'N/A'; $('tRaceSub').textContent = 'Pack cannot supply this power'; }
     $('vmax').textContent = `${f(VmaxMph, 0)} mph`;
     $('vmaxSub').textContent = `Theoretical · ${f(tiltMax,0)}° tilt at full throttle · TWR ${f(twr,1)}:1`;
@@ -616,6 +702,7 @@
       ['Hover draw (calm, ' + (est ? 'estimated' : 'measured') + ')', `${f(Pentered,0)} W · ${f(Pentered/Vnom,1)} A`],
       ['Full-throttle power', `${f(PmaxElec,0)} W`],
       ['Full-throttle current', `${f(full.I,1)} A total · ${f(full.I/nMot,1)} A per motor · ${f(full.C,1)}C`],
+      ...(hovMeas ? [['Thrust calibration (measured hover)', `${trim(v.hovthr)}% · was ${f(hovRaw*100,0)}% · Ct ${f(ctUse,3)} · Cp ${f(cpUse,3)}`]] : []),
     ].map(([k, val]) => `<tr><td>${k}</td><td>${val}</td></tr>`).join('');
 
     const parTxt = P > 1 ? ` × ${P}P` : '';
@@ -629,7 +716,7 @@
       const cls = (w === +wind.toFixed(1) || w === +gust.toFixed(1)) ? ' class="cur"' : '';
       if (over) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
       if (!s.b.feasible) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
-      return `<tr${cls}><td>${trim(w)} mph</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(s.b.min)}</td></tr>`;
+      return `<tr${cls}><td>${trim(w)} mph</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(minsAt(s))}</td></tr>`;
     }).join('');
 
     // --- Chart ---
@@ -637,7 +724,7 @@
     const pts = [];
     for (let w = 0; w <= xMaxChart + 1e-9; w += 0.5) {
       const s = at(w);
-      if (s.b.feasible && w <= VmaxMph) pts.push({ x: w, y: s.b.min });
+      if (s.b.feasible && w <= VmaxMph) pts.push({ x: w, y: minsAt(s) });
     }
     drawChart(pts, xMaxChart, wind, gust);
 
@@ -705,6 +792,11 @@
     if (est) W.push(['warn', 'The hover draw is estimated from typical prop coefficients, because the listing has no thrust table. Switch to "I measured it" once you have flight-log data.']);
     if (dod > 0.85) W.push(['warn', `A ${Math.round(dod*100)}% depth of discharge shortens LiPo life. 80% is the usual planning limit.`]);
     if (wind > 0) W.push(['good', 'In steady wind, translational lift can lower hover power. Plan with the worst-case gust figure, because turbulence adds control effort.']);
+    if (hovMeas) {
+      if (ctUse > 0.2 || ctUse < 0.04) W.push(['bad', `The calibrated thrust coefficient (Ct ${f(ctUse,3)}) is outside what real props reach (about 0.04–0.2). Your throttle % probably isn't proportional to motor RPM (motor idle, a throttle limit, or thrust linearization can cause this), so treat the calibrated thrust, thrust-to-weight and max-wind numbers with caution.`]);
+      W.push(['good', `Calibrated to your measured ${trim(v.hovthr)}% hover throttle. The uncalibrated estimate needed ${f(hovRaw*100,0)}%, so thrust is scaled ×${f(kCal,2)}. Hover power is unchanged, and racing throttle now uses your throttle scale.`]);
+    }
+    if (blendOn) W.push(['good', `Payload: ${trim(payload)} g ${plmode === 'drop' ? `dropped at ${trim(v.plpct)}% of the flight` : `emptied steadily over the first ${trim(v.plpct)}% of the flight`}. Flight times share the battery between the heavy and light parts. Current, C-rate, thrust-to-weight and max wind are shown at takeoff weight, the worst case.`]);
     if (!W.some(w => w[0] !== 'good')) W.unshift(['good', 'All checks passed for these inputs.']);
     $('warnings').innerHTML = W.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
   }
@@ -767,22 +859,161 @@
       $('ct').value = c.ct; $('cp').value = c.cp;
     }
   }));
+  function syncPayload() {
+    $('plBox').classList.toggle('hidden', $('plmode').value === 'whole');
+  }
+  $('plmode').addEventListener('change', () => { syncPayload(); calc(); saveForm(); });
   $('preset').addEventListener('click', () => {
     Object.entries(DEFAULTS).forEach(([k, val]) => { $(k).value = val; });
     $('refSame').checked = true; $('refBox').classList.add('hidden');
     $('prewarm').checked = false;
     syncPsrc();
+    syncPayload();
     calc();
+    saveForm();
   });
   $('example').addEventListener('click', () => {
     Object.entries({ cells:4, mah:1500, par:1, chem:'lipo', vcell:3.7, ir:8 }).forEach(([k, val]) => { $(k).value = val; });
     calc();
+    saveForm();
   });
+
+  // ---------- presets & auto-save (stored in this browser with localStorage) ----------
+  const STORE_KEY = 'conjure.batteryCalc.v1';
+  const SLOTS = 3;
+  const ENV_FIELDS = ['wind', 'gust', 'temp', 'alt'];   // weather isn't part of a drone preset
+  const FORM_FIELDS = [...document.querySelectorAll('main fieldset:not(#presets) input, main fieldset:not(#presets) select')]
+    .map(e => e.id).filter(id => id && id !== 'auw');  // auw is calculated
+  const PRESET_FIELDS = FORM_FIELDS.filter(id => !ENV_FIELDS.includes(id));
+
+  function presetMsg(text, isError) {
+    $('presetMsg').textContent = text;
+    $('presetMsg').classList.toggle('err', !!isError);
+    if (isError) console.error(text);
+  }
+
+  let store = { form: null, presets: [] };
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!s || typeof s !== 'object' || (s.presets && !Array.isArray(s.presets))) throw new Error('saved data is not in the expected format');
+      store = { form: s.form || null, presets: s.presets || [] };
+    }
+  } catch (e) {
+    presetMsg(`Your saved presets couldn't be read (${e.message}). Starting with empty presets. Saving will replace the unreadable data.`, true);
+  }
+  for (let i = 0; i < SLOTS; i++) store.presets[i] = store.presets[i] || { name: '', data: null, saved: null };
+  store.presets.length = SLOTS;
+
+  let storageOk = true;
+  function writeStore() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); storageOk = true; return true; }
+    catch (e) {
+      storageOk = false;
+      presetMsg(`This browser isn't allowing the page to save (${e.message}). Presets and auto-save won't be kept after you leave the page.`, true);
+      return false;
+    }
+  }
+
+  function getFields(ids) {
+    const o = {};
+    ids.forEach(id => { const e = $(id); o[id] = e.type === 'checkbox' ? e.checked : e.value; });
+    return o;
+  }
+  // Put saved values back into the form. Returns a list of problems (never silently drops bad values).
+  function setFields(o) {
+    const problems = [];
+    Object.entries(o).forEach(([id, val]) => {
+      const e = $(id);
+      if (!e || !FORM_FIELDS.includes(id)) return;          // field from an older/newer page version
+      if (e.type === 'checkbox') { e.checked = !!val; return; }
+      if (e.tagName === 'SELECT' && ![...e.options].some(op => op.value === String(val))) {
+        problems.push(`"${val}" isn't a valid choice for ${id}`); return;
+      }
+      e.value = val;
+    });
+    $('refBox').classList.toggle('hidden', $('refSame').checked);
+    syncPsrc();
+    syncPayload();
+    return problems;
+  }
+
+  function saveForm() {
+    store.form = getFields(FORM_FIELDS);
+    writeStore();
+  }
+
+  // Build the 3 preset rows
+  const slotsBox = $('presetSlots');
+  const fmtSaved = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function renderSlot(i) {
+    const p = store.presets[i];
+    $(`pname${i}`).value = p.name;
+    $(`pload${i}`).disabled = !p.data;
+    $(`pinfo${i}`).textContent = p.data
+      ? `Saved ${fmtSaved(p.saved)}. Load puts these inputs back. Weather isn't changed.`
+      : 'Empty. Set up the inputs below, type a name, then Save.';
+  }
+  for (let i = 0; i < SLOTS; i++) {
+    const row = document.createElement('div');
+    row.className = 'slot';
+    row.innerHTML = `
+      <label>Preset ${i + 1} name
+        <input id="pname${i}" class="pname" type="text" maxlength="30" placeholder="e.g. Red 7in 4S" autocomplete="off">
+      </label>
+      <div class="btns">
+        <button type="button" id="psave${i}">Save</button>
+        <button type="button" id="pload${i}">Load</button>
+        <button type="button" id="pclear${i}">Clear</button>
+      </div>
+      <div class="info" id="pinfo${i}"></div>`;
+    slotsBox.appendChild(row);
+
+    $(`pname${i}`).addEventListener('input', e => {     // keep a typed name even before Save
+      store.presets[i].name = e.target.value;
+      writeStore();
+    });
+    $(`psave${i}`).addEventListener('click', () => {
+      const name = $(`pname${i}`).value.trim();
+      if (!name) { presetMsg(`Type a name for preset ${i + 1} first.`, true); $(`pname${i}`).focus(); return; }
+      if (store.presets[i].data && !confirm(`Replace the inputs saved in preset ${i + 1} ("${name}") with the current inputs?`)) return;
+      store.presets[i] = { name, data: getFields(PRESET_FIELDS), saved: Date.now() };
+      if (writeStore()) presetMsg(`Saved "${name}" in preset ${i + 1}.`);
+      renderSlot(i);
+    });
+    $(`pload${i}`).addEventListener('click', () => {
+      const p = store.presets[i];
+      if (!p.data) { presetMsg(`Preset ${i + 1} is empty.`, true); return; }
+      const problems = setFields(p.data);
+      calc();
+      saveForm();
+      if (problems.length) presetMsg(`Loaded "${p.name}", but some saved values couldn't be used: ${problems.join('; ')}.`, true);
+      else if (storageOk) presetMsg(`Loaded "${p.name}".`);
+    });
+    $(`pclear${i}`).addEventListener('click', () => {
+      const p = store.presets[i];
+      if ((p.name || p.data) && !confirm(`Clear preset ${i + 1}${p.name ? ` ("${p.name}")` : ''}? This deletes its name and saved inputs.`)) return;
+      store.presets[i] = { name: '', data: null, saved: null };
+      if (writeStore()) presetMsg(`Preset ${i + 1} cleared. Type a new name and Save to reuse it.`);
+      renderSlot(i);
+      $(`pname${i}`).focus();
+    });
+    renderSlot(i);
+  }
+
+  // Restore the inputs from the last visit, before the first calculation
+  if (store.form) {
+    const problems = setFields(store.form);
+    if (problems.length) presetMsg(`Some inputs from your last visit couldn't be restored: ${problems.join('; ')}.`, true);
+  }
   syncPsrc();
-  // Weight passed in from the drone form, e.g. ?weight_lb=2.2 (pounds -> grams)
+  syncPayload();
+  // Weight passed in from the drone form, e.g. ?weight_lb=2.2 (pounds -> grams). This is the drone without battery.
   const lb = parseFloat(new URLSearchParams(location.search).get('weight_lb'));
-  if (lb > 0) $('auw').value = Math.round(lb * 453.59237);
-  document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', () => calc()));
+  if (lb > 0) $('dronew').value = Math.round(lb * 453.59237);
+  document.querySelectorAll('main input:not(.pname), main select').forEach(el =>
+    el.addEventListener('input', () => { calc(); saveForm(); }));
   calc();
 
   // ---------- real flight log check ----------
@@ -791,9 +1022,10 @@
     const pc = propCoeffs(fl.prop_in, fl.pitch_in, fl.blades);
     const v = { ...DEFAULTS, cells: fl.cells, mah: fl.capacity_mAh, par: 1, kv: fl.kv, rotors: 4,
       prop: fl.prop_in, pitch: fl.pitch_in, ct: pc.ct, cp: pc.cp, auw: fl.flight_weight_g,
+      battw: fl.battery_weight_g, dronew: fl.drone_weight_g, payload: 0, hovthr: NaN,
       temp: fl.temp_F, alt: 0, wind: fl.wind_mph, gust: fl.wind_mph,
       rthr: fl.throttle_pct ?? 1 };   // no logged throttle -> calculator uses hover throttle
-    return { v, chem: 'lipo', pmode: 'W', est: true, refSame: true, prewarm: false };
+    return { v, chem: 'lipo', pmode: 'W', est: true, refSame: true, prewarm: false, plmode: 'whole' };
   }
 
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };

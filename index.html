@@ -25,7 +25,7 @@
   .error{border:2px solid var(--ink);padding:10px;font-weight:700}
 
   /* Flight Time Calculator button */
-  .btn{background:#000;color:#fff;border:2px solid #000;padding:12px 28px;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
+  .btn{display:inline-block;text-decoration:none;background:#000;color:#fff;border:2px solid #000;padding:12px 28px;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
   .btn:hover,.btn:focus-visible{background:#fff;color:#000}
 </style>
 <link rel="stylesheet" href="transition.css">
@@ -44,7 +44,7 @@
     <div id="card-body">Loading batteries.json…</div>
   </section>
 
-  <button class="btn" id="calc-btn" type="button" data-go="battery-calc/index.html">Flight Time Calculator</button>
+  <a class="btn" id="calc-btn" href="battery-calc/index.html" data-go>Flight Time Calculator</a>
 </main>
 
 <script>

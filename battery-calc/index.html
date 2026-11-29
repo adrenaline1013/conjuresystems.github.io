@@ -215,6 +215,10 @@
           <input id="gust" type="number" min="0" step="1" value="18">
           <span class="hint">Used for the worst-case estimate.</span>
         </label>
+        <label>Gust correction cost (% power per mph)
+          <input id="gustcost" type="number" min="0" step="0.5" value="1">
+          <span class="hint">Extra power for the constant corrections gusts force, per mph the gusts exceed the sustained wind. 1 = default. Set to 0 to leave gust corrections out.</span>
+        </label>
         <label>Air temperature (°F)
           <input id="temp" type="number" step="1" value="59">
         </label>
@@ -374,9 +378,10 @@
           <li><b>Pack energy:</b> <code>Wh = S × V<sub>cell</sub> × (mAh ÷ 1000) × P</code>. Example: 4 × 3.7 V × 1.5 Ah = 22.2 Wh.</li>
           <li><b>Usable energy:</b> nominal Wh × depth of discharge × health × cold-temperature factor. LiPo loses about 8% at 50 °F, 20% at 32 °F, and 35% at 14 °F.</li>
           <li><b>Air density:</b> standard atmosphere pressure at your altitude, combined with your actual temperature (<code>ρ = p ÷ (287.05 × T)</code>).</li>
-          <li><b>Hover physics (momentum theory):</b> induced velocity <code>v<sub>h</sub> = √(T ÷ 2ρA)</code> across the total rotor disk area. Induced power is <code>1.15 × T × v<sub>i</sub></code>.</li>
+          <li><b>Hover physics (momentum theory):</b> induced velocity <code>v<sub>h</sub> = √(T ÷ 2ρA)</code> across the total rotor disk area. Induced power is <code>1.15 × T × v<sub>h</sub></code>.</li>
           <li><b>Calibration:</b> the calm-air draw you enter sets an overall efficiency for the motors, ESCs, and props. Every other condition is scaled from that measured point, so the result is grounded in your real aircraft.</li>
-          <li><b>Wind:</b> to hold position, the aircraft tilts into the wind. Drag is <code>D = ½ρV²·Cd·(A<sub>front</sub>·cosα + A<sub>top</sub>·sinα)</code>, because the more it tilts, the more of its top surface faces the wind and thrust becomes <code>√(W² + D²)</code>. Induced velocity is solved with Glauert's forward-flight equation, and parasite power is <code>D × V</code>.</li>
+          <li><b>Wind:</b> to hold position, the aircraft tilts into the wind. Drag is <code>D = ½ρV²·Cd·(A<sub>front</sub>·cosα + A<sub>top</sub>·sinα)</code>, because the more it tilts, the more of its top surface faces the wind and thrust becomes <code>√(W² + D²)</code>. Induced power uses the hover formula at that higher thrust, and parasite power is <code>D × V</code>. So holding position in wind always takes more power than in calm air.</li>
+          <li><b>Gusts:</b> sudden gusts force constant motor corrections. The worst-case box adds <code>gust correction cost × (gust − sustained wind)</code> percent to the flight power. For example, 1% per mph with 18 mph gusts over 10 mph wind adds 8%. Set the cost to 0 to leave it out.</li>
           <li><b>Battery sag:</b> current comes from <code>I = (V − √(V² − 4RP)) ÷ 2R</code>. The I²R heat in the pack counts against flight time.</li>
           <li><b>Motors &amp; props:</b> loaded RPM = KV × pack volts × loaded-RPM %. Static thrust is <code>T = Ct·ρ·n²·D⁴</code> and shaft power is <code>P = Cp·ρ·n³·D⁵</code>, where n is revolutions per second. The hover estimate finds the RPM where the motors together lift the all-up weight, then divides shaft power by motor + ESC efficiency. Ct ≈ 0.125·√(pitch/dia) and Cp ≈ 0.077·(pitch/dia) are typical two-blade values. Real thrust-stand data is better.</li>
           <li><b>Racing estimate:</b> throttle is treated as a fraction of max RPM, and prop power scales with RPM³. So 65% throttle uses about 27% of full-throttle power. This assumes still air. Fast forward flight unloads the props slightly, so real racing times can run a little longer. Long full-throttle straights make them shorter.</li>
@@ -385,8 +390,8 @@
           <li><b>Measured hover throttle:</b> the thrust coefficient is scaled by <code>k = (estimated hover throttle ÷ measured)²</code> so the model hovers at your throttle. The power coefficient is scaled by <code>k<sup>1.5</sup></code> so hover power doesn't change. Max thrust, TWR, max wind and racing power follow from the calibrated props. This assumes throttle % is proportional to motor RPM, and a warning appears if the result is physically unlikely.</li>
           <li><b>Max wind:</b> the speed where full thrust tilted into the wind only just balances drag. At that point you have zero control margin.</li>
         </ol>
-        <p><b>Why light wind can <i>increase</i> hover time:</b> moving air passing through the rotors means they work less hard to make lift. This is called <i>translational lift</i>. As wind rises, drag grows with the cube of speed and takes over. Gusty, turbulent air costs extra because the motors keep correcting. The gust column gives you a conservative figure.</p>
-        <p><b>Not modelled:</b> rotor H-force and blade-flapping effects, prop wash interaction, motor heating, and the voltage drop over the discharge curve. Plan with the worst-case number and the landing reserve.</p>
+        <p><b>Why hover time drops as wind rises:</b> to hold a stationary hover in wind, the drone must tilt into the oncoming air and spin its motors harder to fight drift, and drag grows with the square of wind speed. Gusts cost even more, because the motors keep correcting. The calculator deliberately gives no credit for <i>translational lift</i> (moving air helping the props), so wind never adds flight time. That keeps the estimate on the safe side.</p>
+        <p><b>Not modelled:</b> translational lift (left out on purpose, see above), rotor H-force and blade-flapping effects, prop wash interaction, motor heating, and the voltage drop over the discharge curve. Plan with the worst-case number and the landing reserve.</p>
       </details>
     </section>
   </div>
@@ -442,19 +447,6 @@
     return t[t.length-1][1];
   }
 
-  // Glauert: v_i = v_h^2 / sqrt((V cosα)^2 + (V sinα + v_i)^2), solved by bisection
-  function inducedVelocity(vh, V, alpha) {
-    if (V <= 1e-6) return vh;
-    const Vc = V * Math.cos(alpha), Vs = V * Math.sin(alpha);
-    let lo = 0, hi = vh;
-    for (let i = 0; i < 80; i++) {
-      const m = (lo + hi) / 2;
-      const f = m - vh * vh / Math.sqrt(Vc * Vc + (Vs + m) * (Vs + m));
-      if (f > 0) hi = m; else lo = m;
-    }
-    return (lo + hi) / 2;
-  }
-
   function rotorState(V, rho, ac) {
     // Drag area grows with tilt: frontal·cosα + top·sinα. Solve tilt and drag together.
     const q = 0.5 * rho * V * V;
@@ -465,9 +457,10 @@
     }
     D = q * (ac.CdA * Math.cos(alpha) + ac.CdAt * Math.sin(alpha));
     const T = Math.hypot(ac.W, D);
+    // Induced power uses the hover formula at the (higher) thrust needed to hold position.
+    // No translational-lift credit, so wind can only add power, never remove it.
     const vh = Math.sqrt(T / (2 * rho * ac.Adisk));
-    const vi = inducedVelocity(vh, V, alpha);
-    return { D, T, alpha, Pi: KAPPA * T * vi, Pp: D * V };
+    return { D, T, alpha, Pi: KAPPA * T * vh, Pp: D * V };
   }
 
   // ---------- formatting ----------
@@ -481,7 +474,7 @@
 
   // ---------- main calc ----------
   const NUM_FIELDS = ['cells','mah','par','vcell','crate','ir','dod','health','pdraw','acc','refAlt','refTemp',
-     'wind','gust','temp','alt','dronew','battw','payload','plpct','hovthr','rotors','prop','frontal','cd','fp',
+     'wind','gust','gustcost','temp','alt','dronew','battw','payload','plpct','hovthr','rotors','prop','frontal','cd','fp',
      'kv','pitch','rpmf','meff','ct','cp','rthr','top'];
 
   // Read the form into a plain object, so the same math can also run on logged flights.
@@ -521,6 +514,8 @@
     const acc = v.acc > 0 ? v.acc : 0;
     const wind = v.wind > 0 ? v.wind : 0;
     const gust = Math.max(v.gust > 0 ? v.gust : 0, wind);
+    const gustCost = v.gustcost;   // % extra power per mph of gust above the sustained wind (0 = no gust cost)
+    if (!(gustCost >= 0)) return fail('Enter a gust correction cost of 0 or more (0 turns it off).');
     const fp = Math.min(Math.max((v.fp || 0) / 100, 0), 0.8);
 
     // --- Battery ---
@@ -603,13 +598,15 @@
     const P0ref = fp * PmechRef;
     const eta = inp.etaFixed ?? PmechRef / Pentered;
 
-    function at(mph) {
+    // extra = gust correction cost as a fraction of flight power (0 for steady wind)
+    function at(mph, extra = 0) {
       const V = mph * MPH;
       const r = rotorState(V, rho, ac);
       const P0 = P0ref * rho / rhoRef;
       const mech = r.Pi + P0 + r.Pp;
-      const elec = mech / eta + acc;
-      return { ...r, P0, mech, elec, mph, b: batt(elec) };
+      const Pgust = mech / eta * extra;
+      const elec = mech / eta + Pgust + acc;
+      return { ...r, P0, mech, Pgust, extra, elec, mph, b: batt(elec) };
     }
 
     // --- Max holdable wind ---
@@ -619,7 +616,9 @@
     const VmaxMph = Math.sqrt(2 * Dmax / (rho * CdAmax)) / MPH;
     const tiltMax = tiltMaxRad * 180 / Math.PI;
 
-    const calm = at(0), sw = at(wind), gw = at(gust);
+    // Gusts: constant corrections cost extra power, per mph the gusts exceed the sustained wind
+    const gustExtra = gustCost / 100 * (gust - wind);
+    const calm = at(0), sw = at(wind), gw = at(gust, gustExtra);
     const race = batt(raceP);
 
     // --- Payload dropped or emptied during the flight ---
@@ -642,7 +641,7 @@
       if (!bLight.feasible || (bMid && !bMid.feasible)) return NaN;
       return WhUse / blendPb(bFull.Pb, bLight.Pb, bMid && bMid.Pb) * 60;
     };
-    const minsAt = s => minsOf(s.b, lighter && lighter.at(s.mph).b, middle && middle.at(s.mph).b);
+    const minsAt = s => minsOf(s.b, lighter && lighter.at(s.mph, s.extra).b, middle && middle.at(s.mph, s.extra).b);
     const raceMin = minsOf(race, lighter && lighter.race, middle && middle.race);
 
     if (!render) return { Vnom, Ah, WhUse, calm, race, raceP, raceThr, hovThrottle, twr, Tmax, nHov, at, kCal, ctUse };
@@ -692,12 +691,14 @@
     // --- Wind table ---
     const winds = [...new Set([0,5,10,15,20,25,30,35,40, wind, gust].map(w => +w.toFixed(1)))].sort((a,b) => a-b);
     $('windTable').innerHTML = winds.map(w => {
-      const s = at(w);
+      const isGust = w === +gust.toFixed(1) && gustExtra > 0;   // the gust row includes the correction cost, like the headline box
+      const s = isGust ? at(w, gustExtra) : at(w);
+      const name = `${trim(w)} mph${isGust ? ' gusts' : ''}`;
       const over = w > VmaxMph;
       const cls = (w === +wind.toFixed(1) || w === +gust.toFixed(1)) ? ' class="cur"' : '';
-      if (over) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
-      if (!s.b.feasible) return `<tr${cls}><td>${trim(w)} mph</td><td colspan="5" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
-      return `<tr${cls}><td>${trim(w)} mph</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(minsAt(s))}</td></tr>`;
+      if (over) return `<tr${cls}><td>${name}</td><td colspan="5" style="text-align:right;color:#e10600">Exceeds max holdable wind</td></tr>`;
+      if (!s.b.feasible) return `<tr${cls}><td>${name}</td><td colspan="5" style="text-align:right;color:#e10600">Pack cannot supply</td></tr>`;
+      return `<tr${cls}><td>${name}</td><td>${f(s.alpha*180/Math.PI,1)}°</td><td>${f(s.elec,0)} W</td><td>${f(s.b.I,1)} A</td><td>${f(s.b.C,1)}C</td><td>${fmtTime(minsAt(s))}</td></tr>`;
     }).join('');
 
     // --- Chart ---
@@ -772,7 +773,7 @@
     if (v.crate > 0 && full.C > v.crate) W.push(['warn', `Full throttle pulls about ${f(full.I,0)} A (${f(full.C,1)}C), which exceeds the ${trim(v.crate)}C pack rating. Keep punch-outs short.`]);
     if (est) W.push(['warn', 'The hover draw is estimated from typical prop coefficients, because the listing has no thrust table. Switch to "I measured it" once you have flight-log data.']);
     if (dod > 0.85) W.push(['warn', `A ${Math.round(dod*100)}% depth of discharge shortens LiPo life. 80% is the usual planning limit.`]);
-    if (wind > 0) W.push(['good', 'In steady wind, translational lift can lower hover power. Plan with the worst-case gust figure, because turbulence adds control effort.']);
+    if (gustExtra > 0) W.push(['good', `Gusts to ${trim(gust)} mph over a ${trim(wind)} mph sustained wind add ${f(gustExtra * 100, 0)}% power for corrections (${trim(gustCost)}% per mph). Plan with the worst-case figure.`]);
     if (hovMeas) {
       if (ctUse > 0.2 || ctUse < 0.04) W.push(['bad', `The calibrated thrust coefficient (Ct ${f(ctUse,3)}) is outside what real props reach (about 0.04–0.2). Your throttle % probably isn't proportional to motor RPM (motor idle, a throttle limit, or thrust linearization can cause this), so treat the calibrated thrust, thrust-to-weight and max-wind numbers with caution.`]);
       W.push(['good', `Calibrated to your measured ${trim(v.hovthr)}% hover throttle. The uncalibrated estimate needed ${f(hovRaw*100,0)}%, so thrust is scaled ×${f(kCal,2)}. Hover power is unchanged, and racing throttle now uses your throttle scale.`]);
@@ -847,7 +848,7 @@
   // ---------- presets & auto-save (stored in this browser with localStorage) ----------
   const STORE_KEY = 'conjure.batteryCalc.v1';
   const SLOTS = 3;
-  const ENV_FIELDS = ['wind', 'gust', 'temp', 'alt'];   // weather isn't part of a drone preset
+  const ENV_FIELDS = ['wind', 'gust', 'gustcost', 'temp', 'alt'];   // weather and the gust setting aren't part of a drone preset
   const FORM_FIELDS = [...document.querySelectorAll('main fieldset:not(#presets) input, main fieldset:not(#presets) select')]
     .map(e => e.id).filter(id => id && id !== 'auw');  // auw is calculated
   const PRESET_FIELDS = FORM_FIELDS.filter(id => !ENV_FIELDS.includes(id));

@@ -120,7 +120,7 @@
         </label>
         <label>Capacity per cell (mAh)
           <input id="mah" type="number" min="1" step="50" value="1800">
-          <span class="hint">7" racing-style packs are usually 6S 1300–2200 mAh. Your flight log: 4S 2200 mAh and 6S 4000 mAh.</span>
+          <span class="hint">7" racing-style packs are usually 6S 1300–2200 mAh.</span>
         </label>
         <label>Parallel groups (P)
           <input id="par" type="number" min="1" step="1" value="1">
@@ -155,7 +155,7 @@
         </label>
         <label>Battery weight (g)
           <input id="battw" type="number" min="0" step="1" value="280">
-          <span class="hint">Weigh the pack on its own. Your flight log: 4S 2200 mAh = 239 g, 6S 4000 mAh = 604 g.</span>
+          <span class="hint">Weigh the pack on its own.</span>
         </label>
       </div>
       <label class="check"><input id="prewarm" type="checkbox"> Pack is pre-warmed to ~77 °F (otherwise uses the outside temperature)</label>
@@ -169,7 +169,7 @@
             <option value="est">Estimate from motors &amp; props</option>
             <option value="meas">I measured it</option>
           </select>
-          <span class="hint">Pick "I measured it" if you have a real figure from flight logs or the OSD. Your flight log: 7" 4S builds averaged 5.5–8.6 A (about 80–130 W).</span>
+          <span class="hint">Pick "I measured it" if you have a real figure from flight logs or the OSD.</span>
         </label>
         <label>Hover draw in calm air
           <input id="pdraw" type="number" min="0.1" step="1" value="200">
@@ -186,7 +186,7 @@
         </label>
         <label>Average throttle when racing (%)
           <input id="rthr" type="number" min="1" max="100" step="1" value="65">
-          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Your flight log averaged 24–29% on 4S and 45–61% on 6S heavy lift. Without a measured hover throttle (section 4), this is "% of max RPM", which isn't the same as your OSD throttle. Enter your hover throttle to put both on the same scale.</span>
+          <span class="hint">For the racing/freestyle flight-time estimate. Cruising is about 45%, a hard race 65–75%. Without a measured hover throttle (section 4), this is "% of max RPM", which isn't the same as your OSD throttle. Enter your hover throttle to put both on the same scale.</span>
         </label>
       </div>
       <label class="check"><input id="refSame" type="checkbox" checked> The draw was measured at the same altitude and temperature as the flight</label>
@@ -221,7 +221,7 @@
 
     <fieldset>
       <legend>4 · Motors &amp; Props</legend>
-      <p class="hint" style="margin:0 0 12px">From <b>Motor Specs.png</b>: DYS X2812 900KV (set of 4), rated for 6S LiPo, recommended prop CF 9×4.7, M3×19 mount, 4 mm shaft. This aircraft is a <b>7" racing-style FPV quad</b>, so the props are limited to 7". The motors run with less load than their 9" rating, which means lower current and cooler running but less thrust. The listing has no thrust table, so thrust and power are estimated from the prop coefficients below. <b>Flight log:</b> on 6/28 and 6/29/26 these motors carried about 3 kg on 6S 4000 mAh with 7" props for 6:43–8:27. The estimate here says that's barely hoverable, so real thrust is higher than estimated. Average current came out 8–24% high compared with the log.</p>
+      <p class="hint" style="margin:0 0 12px">From <b>Motor Specs.png</b>: DYS X2812 900KV (set of 4), rated for 6S LiPo, recommended prop CF 9×4.7, M3×19 mount, 4 mm shaft. This aircraft is a <b>7" racing-style FPV quad</b>, so the props are limited to 7". The motors run with less load than their 9" rating, which means lower current and cooler running but less thrust. The listing has no thrust table, so thrust and power are estimated from the prop coefficients below.</p>
       <div class="grid">
         <label>Motor KV (RPM per volt)
           <input id="kv" type="number" min="1" step="10" value="900">
@@ -270,7 +270,7 @@
       <div class="grid">
         <label>Drone weight without battery (g)
           <input id="dronew" type="number" min="1" step="1" value="720">
-          <span class="hint">Your flight log: 7" builds 464–555 g, heavy-lift White 2.3–2.4 kg (with payload rig).</span>
+          <span class="hint">Weigh the drone without the battery or payload.</span>
         </label>
         <label>Payload (g)
           <input id="payload" type="number" min="0" step="10" value="0">
@@ -289,7 +289,7 @@
         </label>
         <label>All-up weight (g)
           <input id="auw" type="number" readonly tabindex="-1" value="1000">
-          <span class="hint">Drone + battery + payload, calculated. 7" racing-style on 6S is about 850–1100 g. Your flight log: 703–794 g for 7" on 4S, 2.9–3.0 kg for 6S heavy lift.</span>
+          <span class="hint">Drone + battery + payload, calculated. 7" racing-style on 6S is about 850–1100 g.</span>
         </label>
         <label>Frontal area (cm²)
           <input id="frontal" type="number" min="1" step="5" value="180">

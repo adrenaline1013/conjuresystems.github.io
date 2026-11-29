@@ -1,2 +1,5 @@
-# Private flight log source - never publish
+# Private flight log data - used to build the calculator, never publish
 *.pdf
+battery-calc/flight-log.json
+battery-calc/flight-checks.js
+battery-calc/check-flight-log.js

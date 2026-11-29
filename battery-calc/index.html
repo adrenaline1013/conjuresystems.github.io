@@ -62,7 +62,7 @@
 
   /* Real flight log check */
   .below{max-width:1200px;margin:0 auto;padding:0 16px 16px}
-  .card h2 a{color:#fff}
+  .source{margin:-6px 0 10px;font-size:.85rem;color:var(--muted)}
   table.fl td,table.fl th{text-align:right}
   table.fl td:nth-child(-n+6),table.fl th:nth-child(-n+6){text-align:left}
   table.fl td.na{color:var(--dim)}
@@ -347,7 +347,8 @@
 
 <div class="below">
   <section class="card" id="flightlog">
-    <h2>Real Flight Log Check · <a href="Flight%20log%20-%20Sheet1.pdf">Flight log - Sheet1.pdf</a></h2>
+    <h2>Real Flight Log Check</h2>
+    <p class="source">Contact Conjure Systems for more information on data sources.</p>
     <p class="hint" style="margin:0 0 12px">Each logged flight is run through this calculator's own model, using that flight's pack, motors, props, weight, temperature, wind, and average throttle. The model settings stay at the page defaults (80% motor + ESC efficiency, 82% loaded RPM, sea level). Logged average current = consumed mAh ÷ flight time. Flights without a logged throttle are compared at the calculator's hover throttle. Your inputs above are not changed.</p>
     <div id="flSummary"><p>Loading flight-log.json…</p></div>
     <div class="tablewrap">
